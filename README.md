@@ -137,9 +137,9 @@ browser.
 <img src="docs/images/favourites-card.png" alt="Favourites card" width="720">
 
 Your favourite products (marked with the heart in the shop's app) as a touch-friendly list:
-picture, name, packaging and price, and a large **+** that puts one piece in the cart. A search
-box filters the list as you type; products already in the cart show how many are in it,
-out-of-stock ones are greyed out. Two columns on a wide card, one on a phone. Needs HA-RohlikCZ
+picture, name, packaging and price, and a large **+** that puts one piece in the cart. Products
+already in the cart show **− quantity +**, so pieces can be taken out here too. A search box
+filters the list as you type; out-of-stock products are greyed out. Two columns on a wide card, one on a phone. Needs HA-RohlikCZ
 1.4.0-beta2 or later with its Favourites sensor enabled (it is disabled by default).
 
 Options: `show_search`, `show_price`, `hide_out_of_stock`, `max_items` (rows before "Show all",

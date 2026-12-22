@@ -57,6 +57,7 @@ const GLYPHS = {
   "mdi:heart": "♥",
   "mdi:heart-outline": "♡",
   "mdi:plus": "+",
+  "mdi:minus": "−",
   "mdi:close": "×",
   "mdi:map-marker": "📍",
   "mdi:eye": "👁",
@@ -260,7 +261,7 @@ function cartItemsFor(kind) {
   return CART_ITEMS;
 }
 
-// ---- Favourites (invented products; 100234 and 100456 are also in CART_ITEMS, so they show "N× in cart") ----
+// ---- Favourites (invented products; 100234 and 100456 are also in CART_ITEMS, so they show the stepper) ----
 const thumb = (name) => new URL(`./thumbs/${name}.svg`, import.meta.url).href;
 
 const FAVOURITES = [
@@ -463,7 +464,8 @@ const MONTHLY_HISTORY = [
  * "none" | "delivered") in `lang` ("cs" | "en").
  */
 export function buildHass({ lang = "cs", state = "arriving", cart = "default", items = "default" } = {}) {
-  const cartItems = cartItemsFor(cart);
+  // A copy with stable uids: the mock's cart actions below change it.
+  const cartItems = cartItemsFor(cart).map((item, i) => ({ ...item, uid: `cart-item-${i + 1}` }));
   const cartTotal = cartItems.reduce((sum, i) => sum + i.price, 0);
   const states = {};
   const entities = {};
@@ -711,8 +713,8 @@ export function buildHass({ lang = "cs", state = "arriving", cart = "default", i
       }
       if (msg.type === "todo/item/list") {
         return {
-          items: cartItems.map((item, i) => ({
-            uid: `cart-item-${i + 1}`,
+          items: cartItems.map((item) => ({
+            uid: item.uid,
             summary: `${item.name} (${item.qty}) - ${item.price} CZK`,
             status: "needs_action",
             description:
@@ -749,9 +751,33 @@ export function buildHass({ lang = "cs", state = "arriving", cart = "default", i
           },
         };
       }
+      // Cart changes, so the steppers can be tried out. Only the to-do list
+      // follows (cards re-read it themselves); the cart sensors stay as they are.
+      if (domain === "todo" && service === "remove_item") {
+        const index = cartItems.findIndex((item) => item.uid === data.item);
+        if (index >= 0) cartItems.splice(index, 1);
+      }
+      if (domain === "rohlikcz" && service === "add_to_cart") {
+        const line = cartItems.find((item) => item.id === data.product_id);
+        const product = FAVOURITES.find((item) => item.id === data.product_id);
+        if (line) {
+          line.price = Math.round((line.price / line.qty) * (line.qty + data.quantity) * 10) / 10;
+          line.qty += data.quantity;
+        } else if (product) {
+          cartItems.push({
+            uid: `cart-item-new-${callLog.length}`,
+            name: product.name,
+            qty: data.quantity,
+            price: Math.round(product.price * data.quantity * 10) / 10,
+            category: "Oblíbené",
+            brand: "Rohlík",
+            id: product.id,
+          });
+        }
+      }
       if (domain === "rohlikcz" && service === "get_cart_content") {
-        const products = cartItems.map((item, i) => ({
-          id: String(item.id), cart_item_id: `cart-item-${i + 1}`, name: item.name, quantity: item.qty,
+        const products = cartItems.map((item) => ({
+          id: String(item.id), cart_item_id: item.uid, name: item.name, quantity: item.qty,
           price: item.price, category_name: item.category, brand: item.brand, currency: "CZK",
           image: item.image ? thumb(item.image) : null,
         }));

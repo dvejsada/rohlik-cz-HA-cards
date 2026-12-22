@@ -74,6 +74,12 @@ export const favouritesCardStyles = css`
     font-size: 1rem;
   }
 
+  /* The card draws its own clear button; hide Chromium's built-in one. */
+  .search input::-webkit-search-cancel-button {
+    -webkit-appearance: none;
+    appearance: none;
+  }
+
   .list {
     display: grid;
     grid-template-columns: 1fr;

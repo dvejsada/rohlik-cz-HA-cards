@@ -410,4 +410,10 @@ export const slotsCardStyles = css`
     color: var(--secondary-text-color);
     font-size: 0.9rem;
   }
+
+  .windows-more {
+    padding: 0 4px;
+    color: var(--secondary-text-color);
+    font-size: 0.85rem;
+  }
 `;

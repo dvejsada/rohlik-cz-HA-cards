@@ -20,11 +20,10 @@ import {
 import {
   freeCount,
   groupByDay,
-  hasSlotsAttribute,
+  lengthFor,
   lengthsOf,
   parseWindows,
   pickDay,
-  readWindows,
   windowsFor,
   type DeliveryDay,
   type DeliveryWindow,
@@ -42,9 +41,9 @@ export interface SlotsCardConfig extends RohlikCardConfig {
   layout?: "auto" | "row" | "column";
   /** Show the express/standard/eco tiles (default true). */
   show_tiles?: boolean;
-  /** Show every delivery window with a day picker (needs HA-RohlikCZ 1.3+). */
+  /** Show every delivery window with a day picker (needs HA-RohlikCZ 1.4.0-beta2+). */
   show_windows?: boolean;
-  /** Leave out booked-out windows in the window list. */
+  /** Leave out booked-out windows in the window list (otherwise the 15-minute view sums them up). */
   hide_booked?: boolean;
 }
 
@@ -179,8 +178,13 @@ export class RohlikSlotsCard extends RohlikBaseCard<SlotsCardConfig> {
     if (!this.hass || !this.config?.show_windows) return;
     const entityId = this.entityId("delivery_slots");
     const entity = this.state("delivery_slots");
-    if (!entityId || !entity || hasSlotsAttribute(entity)) return;
-    if (entity.state === "unavailable") return;
+    if (!entityId || !entity) return;
+    if (entity.state === "unavailable") {
+      // Ask again once the integration is back, even with the same revision:
+      // the last request may have failed because it was going away.
+      this.fetchedKey = null;
+      return;
+    }
     const key = `${entityId}|${String(entity.attributes["revision"] ?? entity.last_updated)}`;
     if (key === this.fetchedKey) return;
     this.fetchedKey = key;
@@ -383,19 +387,22 @@ export class RohlikSlotsCard extends RohlikBaseCard<SlotsCardConfig> {
       return html`<div class="windows-hint">${this.t("windows_needs_update")}</div>`;
     }
     const entity = this.state("delivery_slots");
-    const inAttribute = hasSlotsAttribute(entity);
-    if (!inAttribute && this.fetched === null && entity?.state !== "unavailable") {
-      const key = this.fetchFailed ? "windows_error" : "windows_loading";
-      return html`<div class="windows-hint">${this.t(key)}</div>`;
+    if (this.fetched === null) {
+      const failed = this.fetchFailed || entity?.state === "unavailable";
+      return html`<div class="windows-hint">${this.t(failed ? "windows_error" : "windows_loading")}</div>`;
     }
-    const days = groupByDay(inAttribute ? readWindows(entity) : (this.fetched ?? []));
+    const days = groupByDay(this.fetched);
     if (days.length === 0) {
       return html`<div class="windows-hint">${this.t("windows_empty")}</div>`;
     }
-    const day = pickDay(days, this.selectedDay);
+    const day = pickDay(days, this.selectedDay, this.selectedLength);
     const lengths = lengthsOf(day);
-    const length = lengths.includes(this.selectedLength) ? this.selectedLength : (lengths[0] ?? 60);
-    const windows = windowsFor(day, length, this.config.hide_booked === true);
+    const length = lengthFor(day, this.selectedLength);
+    // A day has 50+ quarter-hour windows; list only the free ones and sum up
+    // the rest, unless booked-out windows are not wanted at all.
+    const hideBooked = this.config.hide_booked === true;
+    const windows = windowsFor(day, length, hideBooked || length === 15);
+    const folded = hideBooked ? 0 : windowsFor(day, length).length - windows.length;
 
     return html`
       <div class="windows">
@@ -425,12 +432,15 @@ export class RohlikSlotsCard extends RohlikBaseCard<SlotsCardConfig> {
           : html`<div class=${classMap({ "window-grid": true, quarter: length === 15 })}>
               ${windows.map((w) => this.renderWindow(w))}
             </div>`}
+        ${windows.length > 0 && folded > 0
+          ? html`<div class="windows-more">${this.t("windows_more_booked", { count: folded })}</div>`
+          : nothing}
       </div>
     `;
   }
 
   private renderDayChip(day: DeliveryDay, selected: boolean): TemplateResult {
-    const free = freeCount(day);
+    const free = freeCount(day, lengthFor(day, this.selectedLength));
     return html`
       <button
         class=${classMap({ "day-chip": true, on: selected, none: free === 0 })}

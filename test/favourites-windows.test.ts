@@ -8,11 +8,10 @@ import {
 import {
   freeCount,
   groupByDay,
-  hasSlotsAttribute,
+  lengthFor,
   lengthsOf,
   parseWindows,
   pickDay,
-  readWindows,
   windowsFor,
 } from "../src/cards/slots-card/windows";
 import type { HassEntity } from "../src/core/types";
@@ -92,7 +91,7 @@ const SLOTS = [
 ];
 
 describe("delivery windows", () => {
-  const windows = readWindows(entity({ slots: SLOTS }));
+  const windows = parseWindows(SLOTS);
 
   it("reads and sorts windows, dropping bad ones", () => {
     expect(windows.map((w) => w.id)).toEqual([1, 2, 3, 4]);
@@ -111,32 +110,41 @@ describe("delivery windows", () => {
     const [day] = groupByDay(windows);
     expect(windowsFor(day, 15).map((w) => w.id)).toEqual([2, 3]);
     expect(windowsFor(day, 15, true).map((w) => w.id)).toEqual([2]);
-    expect(freeCount(day)).toBe(2);
     expect(freeCount(day, 60)).toBe(1);
+    expect(freeCount(day, 15)).toBe(1); // never both lengths together
+  });
+
+  it("falls back to a length the day has", () => {
+    const [both, hoursOnly] = groupByDay(windows);
+    expect(lengthFor(both, 15)).toBe(15);
+    expect(lengthFor(hoursOnly, 15)).toBe(60);
+    expect(lengthFor(undefined, 15)).toBe(60);
+  });
+
+  it("skips a day whose room is only in the other length", () => {
+    const quarterOnlyFree = { ...SLOTS[2], id: 6 };
+    const days = groupByDay(
+      parseWindows([
+        { ...SLOTS[1], free: 0 },
+        quarterOnlyFree,
+        { ...SLOTS[3], free: 30 },
+      ]),
+    );
+    expect(pickDay(days, null, 60)?.date).toBe("2030-01-03");
+    expect(pickDay(days, null, 15)?.date).toBe("2030-01-02");
   });
 
   it("picks the remembered day, else the first with room", () => {
     const days = groupByDay(windows);
-    expect(pickDay(days, "2030-01-03")?.date).toBe("2030-01-03");
-    expect(pickDay(days, "1999-01-01")?.date).toBe("2030-01-02");
-    const allBooked = groupByDay(readWindows(entity({ slots: [SLOTS[0], SLOTS[3]] })));
-    expect(pickDay(allBooked, null)?.date).toBe("2030-01-02");
-    expect(pickDay([], null)).toBeUndefined();
+    expect(pickDay(days, "2030-01-03", 60)?.date).toBe("2030-01-03");
+    expect(pickDay(days, "1999-01-01", 60)?.date).toBe("2030-01-02");
+    const allBooked = groupByDay(parseWindows([SLOTS[0], SLOTS[3]]));
+    expect(pickDay(allBooked, null, 60)?.date).toBe("2030-01-02");
+    expect(pickDay([], null, 60)).toBeUndefined();
   });
 
-  it("returns [] without the attribute", () => {
-    expect(readWindows(undefined)).toEqual([]);
-  });
-});
-
-describe("window list from the get_delivery_slots action", () => {
-  it("parses a plain list like the old attribute", () => {
-    expect(parseWindows(SLOTS)).toEqual(readWindows(entity({ slots: SLOTS })));
+  it("returns [] for anything but a list", () => {
     expect(parseWindows(undefined)).toEqual([]);
-  });
-
-  it("tells old and new sensors apart", () => {
-    expect(hasSlotsAttribute(entity({ slots: [] }))).toBe(true);
-    expect(hasSlotsAttribute(entity({ next_slots: SLOTS, revision: "abc" }))).toBe(false);
+    expect(parseWindows("nope")).toEqual([]);
   });
 });

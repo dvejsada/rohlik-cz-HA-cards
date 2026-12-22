@@ -13,6 +13,7 @@ integration (domain `rohlikcz`), shipped as one HACS plugin bundle `dist/rohlik-
 | `rohlik-slots-card`         | Delivery Slots      | 3 |
 | `rohlik-account-card`       | Account             | 3 |
 | `rohlik-spending-card`      | Spending            | 4 |
+| `rohlik-favourites-card`    | Favourites          | — |
 
 Decisions already taken (do not re-open):
 
@@ -68,7 +69,20 @@ Decisions already taken (do not re-open):
    amber when older than 20 minutes.
 7. No dependency on `custom-card-helpers`. Local minimal types live in `src/core/types.ts`.
 
-## Entity contract (from HA-RohlikCZ 1.0.0-beta2, updated for 1.3.0)
+## Entity contract (from HA-RohlikCZ 1.0.0-beta2, updated for 1.4.0-beta2)
+
+### Changes in HA-RohlikCZ 1.4 the cards rely on
+
+- **`delivery_slots`** sensor: state = number of windows with free capacity; attributes
+  `next_slots` (the next five free ones) and `revision`, which changes whenever the full list does.
+  The full list comes from `rohlikcz.get_delivery_slots` (served from the last refresh, no request
+  to the shop). The slots card fetches it once per `revision`.
+- **`favourites`** sensor (disabled by default): state = count, attributes `products`:
+  `[{ id, name, amount, price, currency, in_stock, on_sale, image }]` and `updated`.
+- **Cart actions** re-read the cart before they return, and `add_to_cart` /
+  `search_and_add_to_cart` **fail** when the shop doesn't confirm the add (they used to report
+  success). A quantity change leaves the to-do state (the number of lines) as it was; only
+  `cart_price` moves, so cards must watch both.
 
 ### Changes in HA-RohlikCZ 1.1–1.3 the cards rely on
 
@@ -160,6 +174,8 @@ returns `{ context, response }`.
 | `rohlikcz.add_to_cart` | `product_id`, `quantity` | `{ added_products: ... }` |
 | `rohlikcz.search_and_add_to_cart` | `product_name`, `quantity`, `favourite?` | `{ success, message, added_to_cart: [...] }` |
 | `rohlikcz.get_cart_content` | | `{ total_price, total_items, can_make_order, products: [{ id, cart_item_id, name, quantity, price, category_name, brand }] }` |
+| `rohlikcz.get_favourites` (1.4) | | `{ products: [...] }`, also refreshes the `favourites` sensor |
+| `rohlikcz.get_delivery_slots` (1.4) | `only_available?` | `{ slots: [{ id, date, day, since, till, minutes: 60\|15, free, price, premium, eco }] }` |
 | `rohlikcz.update_data` | | none |
 | `rohlikcz.refresh_slots` | | none (cheap, pollable) |
 | `rohlikcz.update_delivery_times` | | none (cheap, pollable) |
@@ -234,6 +250,19 @@ Watch mode toggle: polls `refresh_slots` every `watch_interval` s (default 15, m
 per card key.
 Options: `device`, `name?`, `slots`, `show_price`, `show_location`, `watch_interval`, `layout` (`row`|`column`).
 Grid: row 12 cols, column 4 cols; content-sized.
+
+`show_windows` (HA-RohlikCZ 1.4+): day chips, a 1 h / 15 min switch and one tile per window. Chip
+counts cover the selected length only (the 15-minute windows cover the same hours as the one-hour
+ones). Booked-out 15-minute windows are summed up as "+N booked out"; `hide_booked` drops them all.
+`show_tiles: false` leaves only the window list. Day and length are kept in `localStorage` per device.
+
+### rohlik-favourites-card
+
+The `favourites` sensor's products: picture, name, amount · price · "N× in cart", 56 px add button
+(`add_to_cart`, one piece). Local accent-insensitive search. While an add is in flight the row shows
+the expected quantity; afterwards the cart is re-read and wins. Options: `device`, `name?`,
+`show_search`, `show_price`, `hide_out_of_stock`, `max_items` (12, 0 = all). Grid: 12 cols
+(min 6), content-sized.
 
 ### rohlik-account-card
 

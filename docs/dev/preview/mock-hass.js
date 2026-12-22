@@ -258,12 +258,12 @@ function cartItemsFor(kind) {
   return CART_ITEMS;
 }
 
-// ---- Favourites (invented products; ids 300101/300102 are also in the cart) ----
+// ---- Favourites (invented products; 100234 and 100456 are also in CART_ITEMS, so they show "N× in cart") ----
 const thumb = (name) => new URL(`./thumbs/${name}.svg`, import.meta.url).href;
 
 const FAVOURITES = [
-  { id: 300101, name: "Mléko plnotučné 1 l", amount: "1 l", price: 44.8, currency: "CZK", in_stock: true, on_sale: false, image: thumb("milch") },
-  { id: 300102, name: "Rohlík tukový", amount: "1 ks", price: 14.8, currency: "CZK", in_stock: true, on_sale: false, image: thumb("semmel") },
+  { id: 100234, name: "Mléko polotučné 1l", amount: "1 l", price: 21.9, currency: "CZK", in_stock: true, on_sale: false, image: thumb("milch") },
+  { id: 100456, name: "Rohlíky tukové 4ks", amount: "4 ks", price: 12.9, currency: "CZK", in_stock: true, on_sale: false, image: thumb("semmel") },
   { id: 300103, name: "Bio vejce M, 10 ks", amount: "10 ks", price: 124.8, currency: "CZK", in_stock: true, on_sale: false, image: thumb("eier") },
   { id: 300107, name: "Špagety z tvrdé pšenice", amount: "500 g", price: 42.2, currency: "CZK", in_stock: true, on_sale: true, image: thumb("nudeln") },
   { id: 300108, name: "Máslo", amount: "250 g", price: 87.2, currency: "CZK", in_stock: false, on_sale: false, image: thumb("butter") },

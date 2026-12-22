@@ -41,7 +41,7 @@ export class RohlikFavouritesCard extends RohlikBaseCard<FavouritesCardConfig> {
 
   @litState() private pending: Set<number> = new Set();
 
-  /** Optimistic extra pieces per product until the cart reload confirms them. */
+  /** Quantity an add in flight is expected to lead to, until the cart is re-read. */
   @litState() private optimistic: Map<number, number> = new Map();
 
   @litState() private cartLines: CartLine[] = [];
@@ -53,6 +53,8 @@ export class RohlikFavouritesCard extends RohlikBaseCard<FavouritesCardConfig> {
   @litState() private refreshing = false;
 
   private cartKey = "";
+
+  private loadSeq = 0;
 
   private toastTimer: ReturnType<typeof setTimeout> | undefined;
 
@@ -84,7 +86,9 @@ export class RohlikFavouritesCard extends RohlikBaseCard<FavouritesCardConfig> {
     if (!changed.has("hass") || !this.hass || !this.config) return;
     const cart = this.state("shopping_cart");
     if (!cart) return;
-    const key = `${cart.state}|${cart.last_updated}`;
+    // The to-do state is only the number of lines: a changed quantity shows
+    // up in the cart total alone.
+    const key = `${cart.state}|${cart.last_updated}|${this.state("cart_price")?.state ?? ""}`;
     if (key === this.cartKey) return;
     this.cartKey = key;
     void this.loadCart();
@@ -93,15 +97,16 @@ export class RohlikFavouritesCard extends RohlikBaseCard<FavouritesCardConfig> {
   private async loadCart(): Promise<void> {
     const entityId = this.entityId("shopping_cart");
     if (!entityId) return;
+    const seq = ++this.loadSeq;
     try {
       const result = await this.hass.callWS<{ items: TodoItemInput[] }>({
         type: "todo/item/list",
         entity_id: entityId,
       });
+      if (seq !== this.loadSeq) return; // a newer read is on its way
       this.cartLines = (result.items ?? [])
         .map((item) => parseTodoItem(item))
         .filter((line): line is CartLine => line !== null);
-      this.optimistic = new Map();
     } catch {
       /* The quantities are a hint only; the list works without them. */
     }
@@ -115,6 +120,12 @@ export class RohlikFavouritesCard extends RohlikBaseCard<FavouritesCardConfig> {
     return this.configEntryId;
   }
 
+  /** Pieces in the cart, counting an add that is still in flight. */
+  private quantityOf(productId: number): number {
+    const inCart = cartQuantities(this.cartLines).get(productId) ?? 0;
+    return Math.max(inCart, this.optimistic.get(productId) ?? 0);
+  }
+
   private showToast(message: string): void {
     this.toast = message;
     if (this.toastTimer) clearTimeout(this.toastTimer);
@@ -126,10 +137,7 @@ export class RohlikFavouritesCard extends RohlikBaseCard<FavouritesCardConfig> {
     const configEntryId = await this.ensureConfigEntryId();
     if (!configEntryId) return;
     this.pending = new Set(this.pending).add(product.id);
-    this.optimistic = new Map(this.optimistic).set(
-      product.id,
-      (this.optimistic.get(product.id) ?? 0) + 1,
-    );
+    this.optimistic = new Map(this.optimistic).set(product.id, this.quantityOf(product.id) + 1);
     this.error = null;
     try {
       await callRohlik(this.hass, configEntryId, "add_to_cart", {
@@ -138,13 +146,14 @@ export class RohlikFavouritesCard extends RohlikBaseCard<FavouritesCardConfig> {
       });
       this.showToast(this.t("added", { name: product.name }));
     } catch {
-      const next = new Map(this.optimistic);
-      const left = (next.get(product.id) ?? 1) - 1;
-      if (left > 0) next.set(product.id, left);
-      else next.delete(product.id);
-      this.optimistic = next;
       this.error = this.t("add_error");
     } finally {
+      // The integration has re-read the cart by now, also after a failure (a
+      // timed-out add may have gone through): show what is really in it.
+      await this.loadCart();
+      const expected = new Map(this.optimistic);
+      expected.delete(product.id);
+      this.optimistic = expected;
       const next = new Set(this.pending);
       next.delete(product.id);
       this.pending = next;
@@ -247,11 +256,10 @@ export class RohlikFavouritesCard extends RohlikBaseCard<FavouritesCardConfig> {
     // A search always shows every hit; the limit only shortens the full list.
     const capped = !this.query.trim() && limit > 0 && !this.expanded;
     const visible = capped ? matches.slice(0, limit) : matches;
-    const quantities = cartQuantities(this.cartLines);
 
     return html`
       <div class="list">
-        ${repeat(visible, (item) => item.id, (item) => this.renderRow(item, quantities))}
+        ${repeat(visible, (item) => item.id, (item) => this.renderRow(item))}
       </div>
       ${!this.query.trim() && limit > 0 && matches.length > limit
         ? html`<button class="btn ghost show-toggle" @click=${() => (this.expanded = !this.expanded)}>
@@ -261,8 +269,8 @@ export class RohlikFavouritesCard extends RohlikBaseCard<FavouritesCardConfig> {
     `;
   }
 
-  private renderRow(item: FavouriteProduct, quantities: Map<number, number>): TemplateResult {
-    const inCart = (quantities.get(item.id) ?? 0) + (this.optimistic.get(item.id) ?? 0);
+  private renderRow(item: FavouriteProduct): TemplateResult {
+    const inCart = this.quantityOf(item.id);
     const pending = this.pending.has(item.id);
     const meta: TemplateResult[] = [];
     if (item.amount) meta.push(html`<span>${item.amount}</span>`);

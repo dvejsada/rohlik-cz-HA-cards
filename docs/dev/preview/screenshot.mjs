@@ -215,6 +215,13 @@ async function main() {
         browser,
         "?lang=cs&theme=light&state=none&windows=1",
       );
+      // The cart quantities and the window list load after the first render.
+      await page.waitForFunction(
+        () =>
+          !!document.querySelector("rohlik-favourites-card")?.shadowRoot?.querySelector(".in-cart") &&
+          !!document.querySelector("rohlik-slots-card")?.shadowRoot?.querySelector(".window"),
+        { timeout: 10_000 },
+      );
       allErrors.push(...errors.map((e) => `[favourites/windows] ${e}`));
       await shootElement(page, "rohlik-favourites-card", "favourites-card.png");
       await shootElement(page, "rohlik-slots-card", "slots-card-windows.png");

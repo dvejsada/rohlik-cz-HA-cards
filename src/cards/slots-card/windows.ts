@@ -1,6 +1,4 @@
-import type { HassEntity } from "../../core/types";
-
-/** One delivery window from the HA-RohlikCZ `delivery_slots` sensor. */
+/** One delivery window from `rohlikcz.get_delivery_slots`. */
 export interface DeliveryWindow {
   id: number | null;
   /** Delivery day, `YYYY-MM-DD`. */
@@ -32,20 +30,7 @@ function toNumber(value: unknown, fallback = 0): number {
   return typeof value === "number" && Number.isFinite(value) ? value : fallback;
 }
 
-/**
- * Older HA-RohlikCZ versions carry the whole list in the sensor's `slots`
- * attribute; newer ones serve it through `rohlikcz.get_delivery_slots`.
- */
-export function hasSlotsAttribute(entity: HassEntity | undefined): boolean {
-  return Array.isArray(entity?.attributes?.["slots"]);
-}
-
-/** Reads the `slots` attribute into windows (see `parseWindows`). */
-export function readWindows(entity: HassEntity | undefined): DeliveryWindow[] {
-  return parseWindows(entity?.attributes?.["slots"]);
-}
-
-/** Turns a raw slot list into windows sorted by start; bad entries are dropped. */
+/** Turns the action's raw slot list into windows sorted by start; bad entries are dropped. */
 export function parseWindows(raw: unknown): DeliveryWindow[] {
   if (!Array.isArray(raw)) return [];
   const out: DeliveryWindow[] = [];
@@ -97,6 +82,12 @@ export function lengthsOf(day: DeliveryDay | undefined): number[] {
   return [60, 15].filter((m) => set.has(m));
 }
 
+/** The window length a day is shown in: `preferred` where the day has it. */
+export function lengthFor(day: DeliveryDay | undefined, preferred: number): number {
+  const lengths = lengthsOf(day);
+  return lengths.includes(preferred) ? preferred : (lengths[0] ?? 60);
+}
+
 /** Windows of one length; booked-out ones dropped when `hideBooked`. */
 export function windowsFor(
   day: DeliveryDay | undefined,
@@ -108,21 +99,27 @@ export function windowsFor(
   );
 }
 
-/** Number of windows of a day that still have room (any length). */
-export function freeCount(day: DeliveryDay | undefined, minutes?: number): number {
-  return (day?.windows ?? []).filter(
-    (w) => w.free > 0 && (minutes === undefined || w.minutes === minutes),
-  ).length;
+/**
+ * Number of windows of one length that still have room. Never both lengths
+ * together: the 15-minute windows cover the same hours as the one-hour ones.
+ */
+export function freeCount(day: DeliveryDay | undefined, minutes: number): number {
+  return windowsFor(day, minutes, true).length;
 }
 
 /**
  * Picks the day to show: the remembered one if it still exists, otherwise the
- * first day with a free window, otherwise the first day.
+ * first day with a free window of the length it is shown in, otherwise the
+ * first day.
  */
-export function pickDay(days: DeliveryDay[], remembered: string | null): DeliveryDay | undefined {
+export function pickDay(
+  days: DeliveryDay[],
+  remembered: string | null,
+  preferredLength: number,
+): DeliveryDay | undefined {
   if (remembered) {
     const found = days.find((d) => d.date === remembered);
     if (found) return found;
   }
-  return days.find((d) => freeCount(d) > 0) ?? days[0];
+  return days.find((d) => freeCount(d, lengthFor(d, preferredLength)) > 0) ?? days[0];
 }

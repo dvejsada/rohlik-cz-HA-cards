@@ -118,10 +118,11 @@ Options: `slots`, `layout` (`auto`, `row`, `column`), `show_price`, `show_locati
 `watch_interval`, `show_tiles`, `show_windows`, `hide_booked`. Reference:
 [docs/cards/slots-card.md](docs/cards/slots-card.md).
 
-With `show_windows: true` (needs HA-RohlikCZ with the Delivery slots sensor) the card also
+With `show_windows: true` (needs HA-RohlikCZ 1.4.0-beta2 or later) the card also
 lists **every delivery window** of the coming days: a chip per day, a switch between one-hour
 and 15-minute windows where the shop offers them, and a tile per window with its free
-capacity. Booked-out windows stay visible with a dashed outline unless `hide_booked` is set;
+capacity. Booked-out one-hour windows stay visible with a dashed outline and booked-out
+15-minute ones are summed up in one line, unless `hide_booked` is set;
 `show_tiles: false` shows only the window list. The chosen day and length are remembered per
 browser.
 
@@ -135,7 +136,7 @@ Your favourite products (marked with the heart in the shop's app) as a touch-fri
 picture, name, packaging and price, and a large **+** that puts one piece in the cart. A search
 box filters the list as you type; products already in the cart show how many are in it,
 out-of-stock ones are greyed out. Two columns on a wide card, one on a phone. Needs HA-RohlikCZ
-with the Favourites sensor.
+1.4.0-beta2 or later with its Favourites sensor enabled (it is disabled by default).
 
 Options: `show_search`, `show_price`, `hide_out_of_stock`, `max_items` (rows before "Show all",
 default 12, 0 = all). Reference: [docs/cards/favourites-card.md](docs/cards/favourites-card.md).
@@ -209,6 +210,7 @@ integration, version **1.0.0 or newer**, configured and running in your Home
 Assistant instance. Version **1.3.0 or newer** adds live courier tracking to the delivery
 card and badge, the shop's minimum order to the cart card, and support for every Rohlík
 Group shop (Knuspr.de, Gurkerl.at, Kifli.hu, Sezamo.ro) with amounts in its currency.
+The favourites card and the slots card's window list need version **1.4.0-beta2 or newer**.
 
 ## Development
 

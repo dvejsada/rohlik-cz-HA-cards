@@ -92,6 +92,11 @@ function scenarios() {
     list.push({ pointer, width: 300, state: "none", lang: "cs", cart: "default", compact: true });
     // Compact with only a user-chosen width: still its own fixed 2 rows (HA merges).
     list.push({ pointer, width: 400, state: "none", lang: "cs", cart: "default", compact: true, compactcols: 12 });
+    // Slots card with the full window list (day chips, length switch, tiles).
+    for (const width of [300, 500]) {
+      list.push({ pointer, width, state: "none", lang: "cs", cart: "default", windows: true });
+    }
+    list.push({ pointer, width: 400, state: "none", lang: "cs", cart: "default", windows: true, rows: 4 });
     // Two content-sized cards sharing a row: both fill the row's height.
     list.push({ pointer, width: 600, state: "arriving", lang: "cs", cart: "default", pair: true });
     // The same fixed height set the pre-2024.11 way (layout_options.grid_rows).
@@ -260,12 +265,19 @@ async function main() {
         ...(s.compact ? { compact: "1" } : {}),
         ...(s.compactcols ? { compactcols: String(s.compactcols) } : {}),
         ...(s.pair ? { pair: "1" } : {}),
+        ...(s.windows ? { windows: "1" } : {}),
       });
       await page.goto(`http://127.0.0.1:${PORT}/docs/dev/preview/index.html?${query}`);
       await page.waitForFunction(
         () => window.__PREVIEW_READY__ === true || typeof window.__PREVIEW_ERROR__ === "string",
         { timeout: 15000 },
       );
+      if (s.windows) {
+        await page.waitForFunction(
+          () => !!document.querySelector("rohlik-slots-card")?.shadowRoot?.querySelector(".window"),
+          { timeout: 10000 },
+        );
+      }
       // Wait for the cart's todo list to load and render (no fixed sleep).
       if (s.cart !== "empty") {
         await page.waitForFunction(

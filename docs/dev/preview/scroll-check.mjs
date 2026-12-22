@@ -69,6 +69,7 @@ const TAGS = [
   "rohlik-slots-card",
   "rohlik-account-card",
   "rohlik-spending-card",
+  "rohlik-favourites-card",
 ];
 
 async function main() {

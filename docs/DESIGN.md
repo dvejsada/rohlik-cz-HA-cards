@@ -234,8 +234,10 @@ add button (qty 1) → `add_to_cart`; Enter on the box with no result selected �
 with `"<qty> <name>"` parsing (leading integer = qty).
 Item rows parsed from todo items: name, category · brand, stepper (− qty +), line price, remove ×.
 Stepper: − to 0 or × → `todo.remove_item`; other changes → remove then `add_to_cart(product_id, newQty)`,
-optimistic. A failed remove reverts with an inline error; a failed re-add shows the product as lost
-with a "put back" button until it is in the cart again or dismissed.
+optimistic. The stepper counts from the shop's live cart (`get_cart_content`), because the to-do list
+can be 10 minutes old. After any failure the live cart decides: change there = done, nothing changed =
+inline error, product gone = shown as lost with a "put back" button until it is in the cart again or
+dismissed. Shared by the cards in `cart-card/change.ts`.
 `max_items` (unset: all on desktop, 8 on touch) collapses the rest behind "Show all N". `group_by_category` (false).
 Empty state: search box + "Your last order had N items" from `last_order.Items`.
 Grid: 12 cols, content-sized (min 6).
@@ -261,11 +263,11 @@ ones). Booked-out 15-minute windows are summed up as "+N booked out"; `hide_book
 ### rohlik-favourites-card
 
 The `favourites` sensor's products: picture, name, amount · price, 56 px add button (`add_to_cart`,
-one piece); in the cart it becomes a − qty + stepper (upright in rows under ~340 px). − deletes the
-product's smallest cart line (`todo.remove_item`) and adds the rest back. While a change is in flight
-the row shows the expected quantity; afterwards the cart is re-read and wins. If the add-back fails
-and the re-read cart confirms it, a persistent note in the row offers to put the previous quantity
-back. Out of stock, nothing could be added back: − asks before removing a line of 2 or more.
+one piece); in the cart it becomes a − qty + stepper (upright in rows under ~340 px). − works like
+the cart card's stepper (`cart-card/change.ts`): it counts from the shop's live cart, deletes the line
+and adds the rest back. While a change is in flight the row shows the expected quantity; afterwards the
+cart is re-read and wins. If the product is out of the cart but should not be, a persistent note in the
+row offers to put the previous quantity back. Out of stock, nothing could be added back: − asks before removing a line of 2 or more.
 Local accent-insensitive search. Options: `device`, `name?`,
 `show_search`, `show_price`, `hide_out_of_stock`, `max_items` (12, 0 = all). Grid: 12 cols
 (min 6), content-sized.

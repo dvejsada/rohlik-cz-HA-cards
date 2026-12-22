@@ -9,15 +9,18 @@ import { registerCard, suggestForKeys } from "../../core/register";
 import { sharedStyles } from "../../core/styles";
 import { renderThumb, thumbStyles } from "../../core/thumb";
 import { getConfigEntryId, callRohlik } from "../../core/actions";
-import { parseTodoItem, type CartLine, type TodoItemInput } from "../cart-card/parse";
 import {
+  addPieces,
+  lineOf,
   piecesOf,
-  planTakeOut,
-  standingLosses,
-  withoutDeleted,
-  type LostPieces,
-  type TakeOutPlan,
-} from "./cart";
+  readCart,
+  readLiveCart,
+  setLineQuantity,
+  withProduct,
+  type CartAccess,
+} from "../cart-card/change";
+import type { CartLine } from "../cart-card/parse";
+import { standingLosses, type LostPieces } from "./cart";
 import { filterFavourites, readFavourites, type FavouriteProduct } from "./data";
 import { favouritesCardStyles } from "./styles";
 import { strings } from "./strings";
@@ -67,8 +70,6 @@ export class RohlikFavouritesCard extends RohlikBaseCard<FavouritesCardConfig> {
 
   private loadSeq = 0;
 
-  private appliedSeq = 0;
-
   private toastTimer: ReturnType<typeof setTimeout> | undefined;
 
   private configEntryId: string | undefined;
@@ -112,21 +113,17 @@ export class RohlikFavouritesCard extends RohlikBaseCard<FavouritesCardConfig> {
     if (!entityId) return;
     const seq = ++this.loadSeq;
     try {
-      const result = await this.hass.callWS<{ items: TodoItemInput[] }>({
-        type: "todo/item/list",
-        entity_id: entityId,
-      });
-      // Only skip a read older than what is shown. One overtaken by a newer
-      // request still counts: whoever awaits it needs its own change in it.
-      if (seq < this.appliedSeq) return;
-      this.appliedSeq = seq;
-      this.cartLines = (result.items ?? [])
-        .map((item) => parseTodoItem(item))
-        .filter((line): line is CartLine => line !== null);
-      this.losses = standingLosses(this.losses, this.cartLines);
+      const lines = await readCart(this.hass, entityId);
+      if (seq !== this.loadSeq) return; // a newer read is on its way
+      this.applyLines(lines);
     } catch {
       /* The quantities are a hint only; the list works without them. */
     }
+  }
+
+  private applyLines(lines: CartLine[]): void {
+    this.cartLines = lines;
+    this.losses = standingLosses(this.losses, lines);
   }
 
   private async ensureConfigEntryId(): Promise<string | undefined> {
@@ -135,6 +132,14 @@ export class RohlikFavouritesCard extends RohlikBaseCard<FavouritesCardConfig> {
     if (!entityId) return undefined;
     this.configEntryId = await getConfigEntryId(this.hass, entityId);
     return this.configEntryId;
+  }
+
+  /** Throws when the account can't be found, before anything is changed. */
+  private async cartAccess(): Promise<CartAccess> {
+    const entityId = this.entityId("shopping_cart");
+    const configEntryId = await this.ensureConfigEntryId();
+    if (!entityId || !configEntryId) throw new Error("no config_entry_id");
+    return { hass: this.hass, configEntryId, entityId };
   }
 
   /**
@@ -159,8 +164,10 @@ export class RohlikFavouritesCard extends RohlikBaseCard<FavouritesCardConfig> {
     this.error = null;
   }
 
-  /** Ends the change: from here on the (re-read) cart lines speak. */
-  private finish(productId: number): void {
+  /** Ends the change: from here on the cart as read after it speaks. */
+  private finish(productId: number, lines: CartLine[] | null): void {
+    if (lines) this.applyLines(withProduct(this.cartLines, lines, productId));
+    else void this.loadCart();
     const expected = new Map(this.optimistic);
     expected.delete(productId);
     this.optimistic = expected;
@@ -176,87 +183,108 @@ export class RohlikFavouritesCard extends RohlikBaseCard<FavouritesCardConfig> {
     this.losses = next;
   }
 
-  private async add(product: Pick<FavouriteProduct, "id" | "name">, quantity = 1): Promise<void> {
+  private async add(product: FavouriteProduct): Promise<void> {
     if (this.pending.has(product.id)) return;
-    this.begin(product.id, this.quantityOf(product.id) + quantity);
+    const before = this.quantityOf(product.id);
+    this.begin(product.id, before + 1);
+    let lines: CartLine[] | null = null;
+    let added = false;
     try {
-      const configEntryId = await this.ensureConfigEntryId();
-      if (!configEntryId) throw new Error("no config_entry_id");
-      await callRohlik(this.hass, configEntryId, "add_to_cart", {
-        product_id: product.id,
-        quantity,
-      });
+      // A timed-out add may have gone through: `added` says what the shop has.
+      ({ added, lines } = await addPieces(await this.cartAccess(), product.id, 1, before));
+    } catch {
+      /* no account: nothing was added */
+    }
+    if (added) {
       this.setLoss(product.id, null);
       this.showToast(this.t("added", { name: product.name }));
-    } catch {
-      const loss = this.losses.get(product.id);
-      if (loss) this.setLoss(product.id, { ...loss, retried: true });
-      else this.error = this.t("add_error");
+    } else {
+      this.error = this.t("add_error");
     }
-    // The integration has re-read the cart by now, also after a failure (a
-    // timed-out add may have gone through): show what is really in it.
-    await this.loadCart();
-    this.finish(product.id);
+    this.finish(product.id, lines);
+  }
+
+  /** Adds lost pieces again; the note stays until the cart really has the product. */
+  private async putBack(loss: LostPieces): Promise<void> {
+    if (this.pending.has(loss.id)) return;
+    this.begin(loss.id, loss.quantity);
+    let lines: CartLine[] | null = null;
+    let back = false;
+    try {
+      const access = await this.cartAccess();
+      // It may be back already: added in the shop's app, or by a request that
+      // only seemed to fail. Adding it again would order too many.
+      lines = await readLiveCart(access);
+      back = piecesOf(lines, loss.id) > 0;
+      if (!back) ({ added: back, lines } = await addPieces(access, loss.id, loss.quantity, 0));
+    } catch {
+      /* not back: said below */
+    }
+    if (back) {
+      this.setLoss(loss.id, null);
+      this.showToast(this.t("added", { name: loss.name }));
+    } else {
+      this.setLoss(loss.id, { ...loss, retried: true });
+    }
+    this.finish(loss.id, lines);
   }
 
   /** "−": one piece less, or a question first when that can't be done safely. */
   private decrease(product: FavouriteProduct): void {
     if (this.pending.has(product.id)) return;
-    const plan = planTakeOut(this.cartLines, product.id);
-    if (!plan) return;
-    if (plan.readd > 0 && !product.inStock) {
+    if (piecesOf(this.cartLines, product.id) > 1 && !product.inStock) {
       // Nothing could be added back, so the whole line would go: ask.
       this.confirming = this.confirming === product.id ? null : product.id;
       return;
     }
-    void this.takeOut(product, plan);
+    void this.takeOut(product, 1);
   }
 
   /**
-   * Deletes a cart line and adds `plan.readd` pieces back. When the second
-   * step fails the product is gone from the cart; that is said, not hidden.
+   * Takes `count` pieces out of what the shop has in the cart right now. The
+   * card's own number may be ten minutes old, and changing a line means
+   * deleting all of it and adding the rest back.
    */
-  private async takeOut(product: FavouriteProduct, { line, readd }: TakeOutPlan): Promise<void> {
-    const cartEntity = this.entityId("shopping_cart");
-    if (!cartEntity || this.pending.has(product.id)) return;
-    const others = this.quantityOf(product.id) - line.quantity;
-    this.begin(product.id, others + readd);
-    if (others + readd === 0) this.moveFocus(product.id, ".minus", ".plus");
+  private async takeOut(product: FavouriteProduct, count: number): Promise<void> {
+    if (this.pending.has(product.id)) return;
+    const expected = Math.max(0, this.quantityOf(product.id) - count);
+    this.begin(product.id, expected);
+    if (expected === 0) this.moveFocus(product.id, ".minus", ".plus");
 
-    let deleted = false;
+    let lines: CartLine[] | null = null;
     try {
-      // Needed for the second step only, but find out before deleting anything.
-      const configEntryId = readd > 0 ? await this.ensureConfigEntryId() : "";
-      if (configEntryId === undefined) throw new Error("no config_entry_id");
-      await this.hass.callService("todo", "remove_item", { item: line.uid }, { entity_id: cartEntity });
-      deleted = true;
-      if (readd > 0) {
-        await callRohlik(this.hass, configEntryId, "add_to_cart", {
-          product_id: product.id,
-          quantity: readd,
-        });
+      const access = await this.cartAccess();
+      lines = await readLiveCart(access);
+      const line = lineOf(lines, product.id);
+      const rest = line ? Math.max(0, line.quantity - count) : 0;
+      if (line && rest > 0 && !product.inStock) {
+        // More in the cart than the card showed, and they could not be added
+        // back: show the real number and ask (again).
+        this.confirming = product.id;
+      } else if (line) {
+        this.optimistic = new Map(this.optimistic).set(product.id, rest);
+        const result = await setLineQuantity(access, line, rest);
+        lines = result.lines;
+        if (result.outcome === "lost") {
+          this.setLoss(product.id, {
+            id: product.id,
+            name: product.name,
+            quantity: line.quantity,
+            retried: false,
+          });
+        } else if (result.outcome === "failed") {
+          this.error = this.t("change_error");
+        } else if (rest === 0) {
+          this.showToast(this.t("removed", { name: product.name }));
+        }
       } else {
+        // Somebody else took it out already.
         this.showToast(this.t("removed", { name: product.name }));
       }
-      await this.loadCart();
     } catch {
-      await this.loadCart();
-      if (deleted) this.cartLines = withoutDeleted(this.cartLines, line);
-      const now = piecesOf(this.cartLines, product.id);
-      if (deleted && now <= others) {
-        this.setLoss(product.id, {
-          id: product.id,
-          name: product.name,
-          quantity: line.quantity,
-          remaining: now,
-          retried: false,
-        });
-      } else if (now !== others + readd) {
-        // Equal: the change went through although it was reported as failed.
-        this.error = this.t("change_error");
-      }
+      this.error = this.t("change_error");
     }
-    this.finish(product.id);
+    this.finish(product.id, lines);
   }
 
   /** Keeps keyboard focus in the row when the focused button is about to disappear. */
@@ -385,8 +413,7 @@ export class RohlikFavouritesCard extends RohlikBaseCard<FavouritesCardConfig> {
     const inCart = this.quantityOf(item.id);
     const pending = this.pending.has(item.id);
     const loss = this.losses.get(item.id);
-    const plan =
-      this.confirming === item.id && !item.inStock ? planTakeOut(this.cartLines, item.id) : null;
+    const confirming = this.confirming === item.id && !item.inStock && inCart > 1;
     const meta: TemplateResult[] = [];
     if (item.amount) meta.push(html`<span>${item.amount}</span>`);
     if (this.config.show_price !== false && item.price !== null) {
@@ -429,7 +456,7 @@ export class RohlikFavouritesCard extends RohlikBaseCard<FavouritesCardConfig> {
           </button>
         </div>
         ${loss ? this.renderLoss(loss) : nothing}
-        ${plan && plan.readd > 0 ? this.renderConfirm(item, plan) : nothing}
+        ${confirming ? this.renderConfirm(item, inCart) : nothing}
       </div>
     `;
   }
@@ -447,7 +474,7 @@ export class RohlikFavouritesCard extends RohlikBaseCard<FavouritesCardConfig> {
       <div class="note lost" role="alert">
         <div>${this.t(loss.retried ? "lost_again" : "lost", { name: loss.name })}</div>
         <div class="note-actions">
-          <button class="btn" ?disabled=${pending} @click=${() => void this.add(loss, loss.quantity)}>
+          <button class="btn" ?disabled=${pending} @click=${() => void this.putBack(loss)}>
             ${this.t("put_back", { count: loss.quantity })}
           </button>
           <button class="btn ghost" ?disabled=${pending} @click=${() => this.setLoss(loss.id, null)}>
@@ -458,13 +485,12 @@ export class RohlikFavouritesCard extends RohlikBaseCard<FavouritesCardConfig> {
     `;
   }
 
-  private renderConfirm(item: FavouriteProduct, plan: TakeOutPlan): TemplateResult {
-    const count = plan.line.quantity;
+  private renderConfirm(item: FavouriteProduct, count: number): TemplateResult {
     return html`
       <div class="note" role="alert">
         <div>${this.t("confirm_all", { count })}</div>
         <div class="note-actions">
-          <button class="btn" @click=${() => void this.takeOut(item, { line: plan.line, readd: 0 })}>
+          <button class="btn" @click=${() => void this.takeOut(item, count)}>
             ${this.t("remove_all", { count })}
           </button>
           <button

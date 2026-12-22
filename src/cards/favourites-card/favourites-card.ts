@@ -9,7 +9,8 @@ import { registerCard, suggestForKeys } from "../../core/register";
 import { sharedStyles } from "../../core/styles";
 import { renderThumb, thumbStyles } from "../../core/thumb";
 import { getConfigEntryId, callRohlik } from "../../core/actions";
-import { parseTodoItem, type CartLine, type TodoItemInput } from "../cart-card/parse";
+import { addPieces, readCart } from "../cart-card/change";
+import type { CartLine } from "../cart-card/parse";
 import {
   cartQuantities,
   filterFavourites,
@@ -100,14 +101,9 @@ export class RohlikFavouritesCard extends RohlikBaseCard<FavouritesCardConfig> {
     if (!entityId) return;
     const seq = ++this.loadSeq;
     try {
-      const result = await this.hass.callWS<{ items: TodoItemInput[] }>({
-        type: "todo/item/list",
-        entity_id: entityId,
-      });
+      const lines = await readCart(this.hass, entityId);
       if (seq !== this.loadSeq) return; // a newer read is on its way
-      this.cartLines = (result.items ?? [])
-        .map((item) => parseTodoItem(item))
-        .filter((line): line is CartLine => line !== null);
+      this.cartLines = lines;
     } catch {
       /* The quantities are a hint only; the list works without them. */
     }
@@ -135,30 +131,28 @@ export class RohlikFavouritesCard extends RohlikBaseCard<FavouritesCardConfig> {
 
   private async add(product: FavouriteProduct): Promise<void> {
     if (this.pending.has(product.id)) return;
+    const entityId = this.entityId("shopping_cart");
     const configEntryId = await this.ensureConfigEntryId();
-    if (!configEntryId) return;
+    if (!entityId || !configEntryId) return;
+    const before = this.quantityOf(product.id);
     this.pending = new Set(this.pending).add(product.id);
-    this.optimistic = new Map(this.optimistic).set(product.id, this.quantityOf(product.id) + 1);
+    this.optimistic = new Map(this.optimistic).set(product.id, before + 1);
     this.error = null;
-    try {
-      await callRohlik(this.hass, configEntryId, "add_to_cart", {
-        product_id: product.id,
-        quantity: 1,
-      });
-      this.showToast(this.t("added", { name: product.name }));
-    } catch {
-      this.error = this.t("add_error");
-    } finally {
-      // The integration has re-read the cart by now, also after a failure (a
-      // timed-out add may have gone through): show what is really in it.
-      await this.loadCart();
-      const expected = new Map(this.optimistic);
-      expected.delete(product.id);
-      this.optimistic = expected;
-      const next = new Set(this.pending);
-      next.delete(product.id);
-      this.pending = next;
+    // A timed-out add may have gone through: `added` says what the shop has.
+    const access = { hass: this.hass, configEntryId, entityId };
+    const { added, lines } = await addPieces(access, product.id, 1, before);
+    if (added) this.showToast(this.t("added", { name: product.name }));
+    else this.error = this.t("add_error");
+    if (lines) {
+      this.loadSeq++; // an older read must not replace these
+      this.cartLines = lines;
     }
+    const expected = new Map(this.optimistic);
+    expected.delete(product.id);
+    this.optimistic = expected;
+    const next = new Set(this.pending);
+    next.delete(product.id);
+    this.pending = next;
   }
 
   private async refresh(): Promise<void> {

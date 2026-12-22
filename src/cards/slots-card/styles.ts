@@ -223,6 +223,18 @@ export const slotsCardStyles = css`
     opacity: 0.6;
   }
 
+  /* Three tiles in a ~500 px section: a smaller time keeps "Morgen 10:00" and
+     "Tomorrow 10:00" whole. */
+  @container rohlik-slots (min-width: 480px) and (max-width: 575px) {
+    .tile-time {
+      font-size: 0.95rem;
+    }
+
+    .tile-meta {
+      font-size: 0.72rem;
+    }
+  }
+
   .tile-msg {
     grid-area: msg;
     min-height: 1em;

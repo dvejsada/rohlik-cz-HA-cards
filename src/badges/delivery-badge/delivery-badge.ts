@@ -108,7 +108,7 @@ export class RohlikDeliveryBadge extends LitElement {
   private _localeHass?: HomeAssistant;
 
   /**
-   * `hass` as seen by the badge. When `config.language` is set to `cs`/`en`
+   * `hass` as seen by the badge. When `config.language` is set to `cs`/`en`/`de`
    * this is a shallow copy whose locale speaks that language, so every
    * formatter and `t()` call follows the option without extra plumbing —
    * same pattern as `RohlikBaseCard` (the badge doesn't extend it, since
@@ -191,7 +191,7 @@ export class RohlikDeliveryBadge extends LitElement {
   }
 
   private t(key: string, vars?: Record<string, string | number>): string {
-    // Merge per language: a shallow spread would drop coreStrings' cs/en
+    // Merge per language: a shallow spread would drop coreStrings' own
     // entries ("today", "tomorrow", …) under the card dictionary's.
     const merged: Record<string, Record<string, string>> = {};
     for (const lng of new Set([...Object.keys(coreStrings), ...Object.keys(strings)])) {

@@ -11,7 +11,7 @@ companion badge, `rohlik-delivery-badge`.
 |------------------------|---------|---------|-------------|
 | `device`               | string  | —       | **Required.** Rohlík.cz device id (pick it in the visual editor). |
 | `name`                 | string  | —       | Overrides the card title ("Next delivery" / "Příští rozvoz"). |
-| `language`             | string  | `auto`  | Card language: `auto` follows the Home Assistant UI language, or force `cs`/`en`. Added automatically to every card's editor — see `docs/DESIGN.md`. |
+| `language`             | string  | `auto`  | Card language: `auto` follows the Home Assistant UI language, or force `cs`/`en`/`de`. Added automatically to every card's editor — see `docs/DESIGN.md`. |
 | `accent`               | string  | —       | Overrides the accent colour (defaults to the theme's primary colour). |
 | `show_announcement`    | boolean | `true`  | Show the courier's announcement (`delivery_info`) while ordered/arriving. |
 | `show_order_summary`   | boolean | `true`  | Show the "N items · price" row. |
@@ -118,7 +118,7 @@ delivered for a few minutes) is ignored.
 ## Badge — rohlik-delivery-badge
 
 A compact pill for the same state machine, meant for the badge row above a
-view. Options: `device` (required), `name`, `language` (`auto`/`cs`/`en`,
+view. Options: `device` (required), `name`, `language` (`auto`/`cs`/`en`/`de`,
 same meaning as the card's), `accent`, `show_name` (adds the device name in
 front of the state word in the small label, default `false`).
 

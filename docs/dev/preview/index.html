@@ -127,9 +127,11 @@
 
     <script type="module">
       import { installShims, installFixedClock, buildHass, DEVICE_ID, writeDeliveredMemory, clearDeliveryMemory } from "./mock-hass.js";
+      import { toKnuspr } from "./mock-de.js";
 
       const params = new URLSearchParams(location.search);
-      const lang = params.get("lang") === "en" ? "en" : "cs";
+      // ?lang=de also switches the account to Knuspr.de (German products, euros).
+      const lang = ["en", "de"].includes(params.get("lang")) ? params.get("lang") : "cs";
       const theme = params.get("theme") === "dark" ? "dark" : "light";
       const state = ["arriving", "ordered", "none", "delivered"].includes(params.get("state"))
         ? params.get("state")
@@ -179,7 +181,8 @@
         await import("../../../dist/rohlik-cards.js");
         await Promise.all(ALL_TAGS.map((tag) => customElements.whenDefined(tag)));
 
-        const hass = buildHass({ lang, state, cart });
+        const mock = buildHass({ lang, state, cart });
+        const hass = lang === "de" ? toKnuspr(mock) : mock;
 
         let section;
         if (sections) {
@@ -197,7 +200,7 @@
           const el = document.createElement(tag);
           const config = { type: `custom:${tag}`, device: DEVICE_ID };
           if (tag === "rohlik-cart-card") {
-            config.min_order = 749;
+            config.min_order = lang === "de" ? 29 : 749;
           }
           if (tag === "rohlik-delivery-card" && compactDelivery) {
             config.compact = true;

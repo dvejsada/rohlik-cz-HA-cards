@@ -420,7 +420,7 @@ const MONTHLY_HISTORY = [
 
 /**
  * Builds a full mock `hass` object for `state` ("arriving" | "ordered" |
- * "none" | "delivered") in `lang` ("cs" | "en").
+ * "none" | "delivered") in `lang` ("cs" | "en" | "de"; see mock-de.js for the German data).
  */
 export function buildHass({ lang = "cs", state = "arriving", cart = "default" } = {}) {
   const cartItems = cartItemsFor(cart);

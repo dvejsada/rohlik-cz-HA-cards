@@ -229,11 +229,11 @@ async function main() {
       await context.close();
     }
 
-    // ---- English smoke pass (not screenshotted, just checked for errors) ----
-    {
-      const { context, errors } = await openPreview(browser, "?lang=en&theme=light&state=arriving");
-      allErrors.push(...errors.map((e) => `[arriving/en] ${e}`));
-      report.push({ state: "arriving/en", errors });
+    // ---- English and German smoke passes (not screenshotted, just checked for errors) ----
+    for (const [lang, state] of [["en", "arriving"], ["de", "arriving"], ["de", "none"]]) {
+      const { context, errors } = await openPreview(browser, `?lang=${lang}&theme=light&state=${state}`);
+      allErrors.push(...errors.map((e) => `[${state}/${lang}] ${e}`));
+      report.push({ state: `${state}/${lang}`, errors });
       await context.close();
     }
   } finally {

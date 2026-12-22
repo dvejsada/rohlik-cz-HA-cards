@@ -6,6 +6,7 @@
  */
 import { callRohlik } from "../../core/actions";
 import { currencyFromUnit } from "../../core/shop";
+import { imageUrl } from "../../core/thumb";
 import type { HomeAssistant, ServiceCallResponse } from "../../core/types";
 import { parseTodoItem, type CartLine, type TodoItemInput } from "./parse";
 
@@ -47,6 +48,8 @@ function parseLiveProduct(raw: unknown): CartLine | null {
     typeof item["currency"] === "string" ? item["currency"] : undefined,
   );
   if (currency) line.currency = currency;
+  const image = imageUrl(item["image"]);
+  if (image) line.image = image;
   return line;
 }
 

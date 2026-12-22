@@ -343,6 +343,28 @@ export const cartStyles = css`
       flex-basis: 100%;
     }
 
+    /* Beside the picture; the controls keep the full width below. */
+    .pictures .cart-line .cell {
+      flex-basis: calc(100% - var(--rohlik-thumb-size, 40px) - 8px);
+    }
+
+    /* The price moves under the name, which would otherwise be left with
+       less than half of the row. */
+    .pictures .search-result {
+      display: grid;
+      grid-template-columns: auto minmax(0, 1fr) auto;
+      row-gap: 2px;
+    }
+
+    .pictures .search-result .thumb,
+    .pictures .search-result .icon-btn {
+      grid-row: 1 / span 2;
+    }
+
+    .pictures .search-result .price {
+      grid-area: 2 / 2;
+    }
+
     .line-end {
       display: flex;
       align-items: center;

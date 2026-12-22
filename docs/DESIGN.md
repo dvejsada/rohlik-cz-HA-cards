@@ -153,7 +153,8 @@ Attribute names with spaces and capitals are exactly as the integration emits th
 
 - `summary` = `"<name> (<quantity>) - <price> <currency>"` (price is the line price, `float` printed by Python, e.g. `39.8`; currency is the ISO code since 1.1, `Kč` before).
 - `uid` = `cart_item_id` (string).
-- `description` = `"Category: <category>\nBrand: <brand>\nProduct ID: <id>"`.
+- `description` = `"Category: <category>\nBrand: <brand>\nProduct ID: <id>"`, since 1.4 followed by
+  `"\nImage: <url>"` when the shop has a picture.
 - Create (`todo/item/add` or `todo.add_item` service, `item: "<qty> <name>"`) searches and adds the first match.
 - Delete via `todo.remove_item` service with `item: <uid>` (or `todo/item/delete` ws).
 - No update support: a quantity change = remove + `rohlikcz.add_to_cart`.
@@ -173,7 +174,7 @@ returns `{ context, response }`.
 
 | action | data | response |
 |--------|------|----------|
-| `rohlikcz.search_product` | `product_name`, `limit?`, `favourite?` | `{ search_results: [{ id: number, name, price: "29.90 Kč", brand, amount: "500 g" }] }` |
+| `rohlikcz.search_product` | `product_name`, `limit?`, `favourite?` | `{ search_results: [{ id: number, name, price: "29.90 Kč", brand, amount: "500 g", image }] }` (`image`: URL or null, 1.4) |
 | `rohlikcz.add_to_cart` | `product_id`, `quantity` | `{ added_products: ... }` |
 | `rohlikcz.search_and_add_to_cart` | `product_name`, `quantity`, `favourite?` | `{ success, message, added_to_cart: [...] }` |
 | `rohlikcz.get_cart_content` | | `{ total_price, total_items, can_make_order, products: [{ id, cart_item_id, name, quantity, price, category_name, brand }] }` |
@@ -239,12 +240,14 @@ Search box (if `show_search`): debounce 400 ms, min 2 chars, calls `search_produ
 `favourite` from a heart toggle; results list rows with name / brand · amount / price and an
 add button (qty 1) → `add_to_cart`; Enter on the box with no result selected → `search_and_add_to_cart`
 with `"<qty> <name>"` parsing (leading integer = qty).
-Item rows parsed from todo items: name, category · brand, stepper (− qty +), line price, remove ×.
+Item rows parsed from todo items: picture, name, category · brand, stepper (− qty +), line price, remove ×.
 Stepper: − to 0 or × → `todo.remove_item`; other changes → remove then `add_to_cart(product_id, newQty)`,
 optimistic. The stepper counts from the shop's live cart (`get_cart_content`), because the to-do list
 can be 10 minutes old. After any failure the live cart decides: change there = done, nothing changed =
 inline error, product gone = shown as lost with a "put back" button until it is in the cart again or
 dismissed. Shared by the cards in `cart-card/change.ts`.
+`show_images` (true): product pictures in the cart and the search results; no picture column when none
+of the rows has one, an empty tile when only some lack it.
 `max_items` (unset: all on desktop, 8 on touch) collapses the rest behind "Show all N". `group_by_category` (false).
 Empty state: search box + "Your last order had N items" from `last_order.Items`.
 Grid: 12 cols, content-sized (min 6).

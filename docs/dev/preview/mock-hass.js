@@ -233,19 +233,19 @@ const SLOTS = {
   },
 };
 
-// ---- 11 realistic Czech grocery cart items ----
+// ---- 11 realistic Czech grocery cart items (`image`: a file in ./thumbs; one has none) ----
 const CART_ITEMS = [
-  { name: "Mléko polotučné 1l", qty: 2, price: 43.8, category: "Mléčné výrobky", brand: "Rohlík", id: 100234 },
-  { name: "Rohlíky tukové 4ks", qty: 3, price: 38.7, category: "Pečivo", brand: "Penam", id: 100456 },
-  { name: "Vejce M 10ks", qty: 1, price: 59.9, category: "Mléčné výrobky", brand: "Rohlík", id: 100789 },
-  { name: "Banány 1kg", qty: 1, price: 34.9, category: "Ovoce a zelenina", brand: "Rohlík", id: 101011 },
-  { name: "Kuřecí prsa 500g", qty: 2, price: 179.8, category: "Maso a ryby", brand: "Vodňanské kuře", id: 101234 },
-  { name: "Jogurt bílý 150g", qty: 4, price: 39.6, category: "Mléčné výrobky", brand: "Danone", id: 101456 },
-  { name: "Toaletní papír 8ks", qty: 1, price: 149.0, category: "Drogerie", brand: "Zewa", id: 101678 },
-  { name: "Minerální voda 1.5l", qty: 6, price: 101.4, category: "Nápoje", brand: "Mattoni", id: 101890 },
-  { name: "Máslo 250g", qty: 2, price: 109.8, category: "Mléčné výrobky", brand: "Madeta", id: 102012 },
+  { name: "Mléko polotučné 1l", qty: 2, price: 43.8, category: "Mléčné výrobky", brand: "Rohlík", id: 100234, image: "milch" },
+  { name: "Rohlíky tukové 4ks", qty: 3, price: 38.7, category: "Pečivo", brand: "Penam", id: 100456, image: "semmel" },
+  { name: "Vejce M 10ks", qty: 1, price: 59.9, category: "Mléčné výrobky", brand: "Rohlík", id: 100789, image: "eier" },
+  { name: "Banány 1kg", qty: 1, price: 34.9, category: "Ovoce a zelenina", brand: "Rohlík", id: 101011, image: "banane" },
+  { name: "Kuřecí prsa 500g", qty: 2, price: 179.8, category: "Maso a ryby", brand: "Vodňanské kuře", id: 101234, image: "haehnchen" },
+  { name: "Jogurt bílý 150g", qty: 4, price: 39.6, category: "Mléčné výrobky", brand: "Danone", id: 101456, image: "joghurt" },
+  { name: "Toaletní papír 8ks", qty: 1, price: 149.0, category: "Drogerie", brand: "Zewa", id: 101678, image: "papier" },
+  { name: "Minerální voda 1.5l", qty: 6, price: 101.4, category: "Nápoje", brand: "Mattoni", id: 101890, image: "wasser" },
+  { name: "Máslo 250g", qty: 2, price: 109.8, category: "Mléčné výrobky", brand: "Madeta", id: 102012, image: "butter" },
   { name: "Mražená zelenina mix 450g", qty: 2, price: 79.8, category: "Mražené potraviny", brand: "Bonduelle", id: 102234 },
-  { name: "Těstoviny špagety 500g", qty: 3, price: 98.7, category: "Trvanlivé potraviny", brand: "Barilla", id: 102456 },
+  { name: "Těstoviny špagety 500g", qty: 3, price: 98.7, category: "Trvanlivé potraviny", brand: "Barilla", id: 102456, image: "nudeln" },
 ];
 
 /** Cart contents for `?cart=`: the 11 items above, none, or 40 (layout checks). */
@@ -715,7 +715,9 @@ export function buildHass({ lang = "cs", state = "arriving", cart = "default", i
             uid: `cart-item-${i + 1}`,
             summary: `${item.name} (${item.qty}) - ${item.price} CZK`,
             status: "needs_action",
-            description: `Category: ${item.category}\nBrand: ${item.brand}\nProduct ID: ${item.id}`,
+            description:
+              `Category: ${item.category}\nBrand: ${item.brand}\nProduct ID: ${item.id}` +
+              (item.image ? `\nImage: ${thumb(item.image)}` : ""),
           })),
         };
       }
@@ -740,9 +742,9 @@ export function buildHass({ lang = "cs", state = "arriving", cart = "default", i
           context: {},
           response: {
             search_results: [
-              { id: 200001, name: "Mléko polotučné 1l", price: "21.90 Kč", brand: "Rohlík", amount: "1 l" },
-              { id: 200002, name: "Mléko plnotučné 1l", price: "22.90 Kč", brand: "Rohlík", amount: "1 l" },
-              { id: 200003, name: "Mléko bez laktózy 1l", price: "34.90 Kč", brand: "Zott", amount: "1 l" },
+              { id: 200001, name: "Mléko polotučné 1l", price: "21.90 Kč", brand: "Rohlík", amount: "1 l", image: thumb("milch") },
+              { id: 200002, name: "Mléko plnotučné 1l", price: "22.90 Kč", brand: "Rohlík", amount: "1 l", image: thumb("milch") },
+              { id: 200003, name: "Mléko bez laktózy 1l", price: "34.90 Kč", brand: "Zott", amount: "1 l", image: null },
             ],
           },
         };
@@ -751,6 +753,7 @@ export function buildHass({ lang = "cs", state = "arriving", cart = "default", i
         const products = cartItems.map((item, i) => ({
           id: String(item.id), cart_item_id: `cart-item-${i + 1}`, name: item.name, quantity: item.qty,
           price: item.price, category_name: item.category, brand: item.brand, currency: "CZK",
+          image: item.image ? thumb(item.image) : null,
         }));
         return { context: {}, response: { total_items: products.length, products } };
       }

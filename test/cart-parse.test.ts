@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   DEFAULT_CHECKOUT_URL,
   groupByCategory,
+  hasPictures,
   moveHighlight,
   parseQuickAdd,
   parseTodoItem,
@@ -108,6 +109,39 @@ describe("parseTodoItem", () => {
       description: "Product ID: not-a-number",
     });
     expect(line?.productId).toBeUndefined();
+  });
+
+  it("reads the picture URL of the Image line, colons included (1.4+)", () => {
+    const line = parseTodoItem({
+      uid: "item-8",
+      summary: "Máslo (1) - 52.0 CZK",
+      description:
+        "Category: Mléčné výrobky\nBrand: Madeta\nProduct ID: 102012\nImage: https://cdn.example.test:8443/a/1.jpg?v=1:2",
+    });
+    expect(line).toMatchObject({
+      productId: 102012,
+      image: "https://cdn.example.test:8443/a/1.jpg?v=1:2",
+    });
+  });
+
+  it("ignores an Image line that is not an http(s) URL", () => {
+    const line = parseTodoItem({
+      uid: "item-9",
+      summary: "Máslo (1) - 52.0 CZK",
+      description: "Image: None",
+    });
+    expect(line?.image).toBeUndefined();
+  });
+});
+
+describe("hasPictures", () => {
+  it("is true as soon as one row has a picture", () => {
+    expect(hasPictures([{ image: null }, { image: "https://cdn.example.test/1.jpg" }])).toBe(true);
+  });
+
+  it("is false when no row has a usable one", () => {
+    expect(hasPictures([])).toBe(false);
+    expect(hasPictures([{}, { image: null }, { image: "" }, { image: "images/1.jpg" }])).toBe(false);
   });
 });
 

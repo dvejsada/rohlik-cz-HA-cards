@@ -32,8 +32,10 @@ Decisions already taken (do not re-open):
    (`--primary-color`, `--card-background-color`, `--primary-text-color`,
    `--secondary-text-color`, `--divider-color`, `--ha-card-border-radius`, `--state-icon-color`,
    `--warning-color`, `--error-color`, `--success-color`). Never hardcode brand colours.
-3. **Czech first, English too.** Strings come from per-card dictionaries `{ cs: {...}, en: {...} }`
-   resolved through `core/localize.ts` using `hass.locale.language` (fallback `en`).
+3. **Czech first, English and German too.** Strings come from per-card dictionaries
+   `{ cs: {...}, en: {...}, de: {...} }`, resolved through `core/localize.ts` using
+   `hass.locale.language` (fallback `en`); `test/dictionaries.test.ts` fails when a language lacks a
+   key or a `{placeholder}`.
    Money and time are formatted with `Intl` and the HA locale (`hass.locale`).
 4. **Visual editor** via `getConfigElement()` using `ha-form` with a schema, and
    `getStubConfig(hass)` that pre-fills the first Rohlík device found.

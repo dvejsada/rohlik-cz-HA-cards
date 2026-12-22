@@ -107,14 +107,15 @@ export function formatRelativeDay(hass: HomeAssistant, date: Date, dict: Relativ
 /**
  * Locale affixes wrapping a relative duration, e.g. en future "in {}",
  * cs future "za {}", en past "{} ago", cs past "před {}". Derived from
- * `Intl.RelativeTimeFormat` word order for the two languages this project
- * ships (cs/en); unrecognised languages fall back to the English affixes
+ * `Intl.RelativeTimeFormat` word order for the languages this project
+ * ships (cs/en/de); unrecognised languages fall back to the English affixes
  * while the duration itself still comes from `Intl.NumberFormat`, so output
  * stays grammatically odd rather than wrong.
  */
 const RELATIVE_AFFIXES: Record<string, { future: [string, string]; past: [string, string] }> = {
   en: { future: ["in ", ""], past: ["", " ago"] },
   cs: { future: ["za ", ""], past: ["před ", ""] },
+  de: { future: ["in ", ""], past: ["vor ", ""] },
 };
 
 function affixesFor(locale: string, tense: "future" | "past"): [string, string] {
@@ -137,6 +138,15 @@ function unitShort(locale: string, value: number, unit: Intl.RelativeTimeFormatU
     unit: singularUnit,
     unitDisplay: "short",
   }).format(value);
+}
+
+/**
+ * Days for a relative phrase. German "in" and "vor" take the dative ("in 2 Tagen"),
+ * which `Intl.NumberFormat` can't produce; its short form is the clumsy "2 Tg.".
+ */
+function relativeDays(locale: string, days: number): string {
+  if (locale.slice(0, 2).toLowerCase() === "de") return `${days} ${days === 1 ? "Tag" : "Tagen"}`;
+  return unitShort(locale, days, "days");
 }
 
 function wrap(prefix: string, body: string, suffix: string): string {
@@ -168,7 +178,7 @@ export function formatCountdown(hass: HomeAssistant, date: Date): string {
   }
 
   const days = Math.round(totalMinutes / 60 / 24);
-  return wrap(prefix, unitShort(locale, days, "days"), suffix);
+  return wrap(prefix, relativeDays(locale, days), suffix);
 }
 
 /**
@@ -211,5 +221,5 @@ export function formatAgo(hass: HomeAssistant, date: Date): string {
   }
 
   const days = Math.round(totalHours / 24);
-  return wrap(prefix, unitShort(locale, days, "days"), suffix);
+  return wrap(prefix, relativeDays(locale, days), suffix);
 }

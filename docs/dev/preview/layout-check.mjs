@@ -92,6 +92,17 @@ function scenarios() {
     list.push({ pointer, width: 300, state: "none", lang: "cs", cart: "default", compact: true });
     // Compact with only a user-chosen width: still its own fixed 2 rows (HA merges).
     list.push({ pointer, width: 400, state: "none", lang: "cs", cart: "default", compact: true, compactcols: 12 });
+    // German has the longest words: every state at phone and default width, and
+    // the compact card with its longest time and chips.
+    for (const width of [300, 500]) {
+      for (const state of ["arriving", "ordered", "none", "delivered"]) {
+        list.push({ pointer, width, state, lang: "de", cart: "default" });
+      }
+      list.push({ pointer, width, state: "none", lang: "de", cart: "default", windows: true });
+    }
+    for (const state of ["arriving", "ordered", "none"]) {
+      list.push({ pointer, width: 500, state, lang: "de", cart: "default", compact: true });
+    }
     // Slots card with the full window list (day chips, length switch, tiles).
     for (const width of [300, 500]) {
       list.push({ pointer, width, state: "none", lang: "cs", cart: "default", windows: true });

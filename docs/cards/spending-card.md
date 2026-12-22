@@ -11,6 +11,7 @@ for the monthly chart, Home Assistant's own recorder statistics.
 |------------------|---------|---------|-------------|
 | `device`         | string  | —       | **Required.** Rohlík.cz device id (pick it in the visual editor). |
 | `name`           | string  | —       | Overrides the card title. |
+| `language`       | string  | `auto`  | `auto` \| `cs` \| `en` \| `de`. `auto` follows the Home Assistant UI language; otherwise pins the card's strings, dates and money formatting to that language. |
 | `accent`         | string  | —       | Overrides the accent colour (defaults to the theme's primary colour). |
 | `default_period` | string  | `year`  | Initial period: `month` (this month), `year` (this year) or `all` (all time). |
 | `default_level`  | string  | `l1`    | Initial breakdown level: `l0`, `l1`, `l2`, `l3` or `items`. Falls back to the first level whose sensor actually exists on the device. |

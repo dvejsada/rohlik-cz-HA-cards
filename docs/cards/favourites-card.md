@@ -11,7 +11,7 @@ Needs HA-RohlikCZ **1.4.0-beta2** or later: the card reads its `favourites` sens
 | `device`            | string  | —       | **Required.** Rohlík.cz device id (pick it in the visual editor). |
 | `name`              | string  | —       | Overrides the card title. |
 | `accent`            | string  | —       | Overrides the accent colour. |
-| `language`          | `auto` \| `cs` \| `en` | `auto` | Card language. `auto` follows Home Assistant, German included. |
+| `language`          | `auto` \| `cs` \| `en` \| `de` | `auto` | Card language. `auto` follows Home Assistant. |
 | `show_search`       | boolean | `true`  | Search box that filters the list (local, no request to the shop). |
 | `show_price`        | boolean | `true`  | Show the price (sale prices in the warning colour). |
 | `hide_out_of_stock` | boolean | `false` | Leave out products the shop cannot deliver right now. |

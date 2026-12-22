@@ -24,6 +24,7 @@ const BASE_SCHEMA: HaFormSchema[] = [
           { value: "auto", label: "Auto (Home Assistant)" },
           { value: "cs", label: "Čeština" },
           { value: "en", label: "English" },
+          { value: "de", label: "Deutsch" },
         ],
       },
     },
@@ -31,9 +32,10 @@ const BASE_SCHEMA: HaFormSchema[] = [
 ];
 
 /** Labels for the base fields, merged under every editor's own `labels`. */
-const BASE_LABELS: Dict = {
+export const BASE_LABELS: Dict = {
   cs: { device: "Zařízení (účet Rohlík)", name: "Vlastní název", language: "Jazyk karty" },
   en: { device: "Device (Rohlík account)", name: "Custom name", language: "Card language" },
+  de: { device: "Gerät (Rohlík-Konto)", name: "Eigener Name", language: "Kartensprache" },
 };
 
 /**

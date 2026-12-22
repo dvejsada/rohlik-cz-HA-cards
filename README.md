@@ -45,7 +45,7 @@ Releases marked *pre-release* (like `v0.1.0-alpha`) only show up in HACS when
 
 Every card takes a single `device` option: pick your Rohlík.cz account in the visual
 editor and the card finds its entities itself, no entity IDs needed. All cards speak
-Czech and English (`language: auto` follows your Home Assistant profile), use only your
+Czech, English and German (`language: auto` follows your Home Assistant profile), use only your
 theme's colours, adapt to their own width on phones, and show an "updated N min ago"
 footer that turns amber when the integration stops refreshing.
 
@@ -237,7 +237,7 @@ container to try cards against a live `rohlikcz` integration while developing.
 under `docs/images/` (the ones embedded in this README) and fails on any console
 error, in light and dark themes, at desktop and phone width. Open
 `docs/dev/preview/index.html` yourself (served over `http(s)`, not `file://`,
-so the module import resolves) to poke at a card live; `?lang=en`, `?theme=dark`,
+so the module import resolves) to poke at a card live; `?lang=en`, `?lang=de` (a Knuspr.de account), `?theme=dark`,
 `?state=arriving|ordered|none|delivered` and `?period=month|year|all` switch the
 mock's scenario.
 

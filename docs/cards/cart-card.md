@@ -10,7 +10,7 @@ the cart.
 |-----------------------|---------|---------|-------------|
 | `device`              | string  | —       | **Required.** Rohlík.cz device id (pick it in the visual editor). |
 | `name`                | string  | —       | Overrides the card title ("Shopping cart" / "Nákupní košík"). |
-| `language`            | string  | `auto`  | `auto` \| `cs` \| `en`. `auto` follows the Home Assistant UI language; otherwise pins the card's strings, dates and money formatting to that language regardless of the HA locale. |
+| `language`            | string  | `auto`  | `auto` \| `cs` \| `en` \| `de`. `auto` follows the Home Assistant UI language; otherwise pins the card's strings, dates and money formatting to that language regardless of the HA locale. |
 | `accent`              | string  | —       | Overrides the accent colour (defaults to the theme's primary colour). |
 | `show_search`         | boolean | `true`  | Show the product search box. |
 | `group_by_category`   | boolean | `false` | Group cart lines under small uppercase category headers. |

@@ -1,6 +1,6 @@
 import { css } from "lit";
 
-/** Favourites card. Touch-first: 56 px add buttons for wall tablets. */
+/** Favourites card. Touch-first: 56 px "+" for wall tablets, 48 px "−" next to it. */
 export const favouritesCardStyles = css`
   :host {
     --rohlik-thumb-size: 56px;
@@ -80,6 +80,11 @@ export const favouritesCardStyles = css`
   .fav {
     min-height: 72px;
     gap: 12px;
+    /* Only the notes wrap, onto a line of their own. */
+    flex-wrap: wrap;
+    /* The stepper adapts to the row, not the card: two columns on a 640 px
+       card are as narrow as a phone. */
+    container-type: inline-size;
   }
 
   /* In two columns every row keeps its bottom line; the last two may both end. */
@@ -95,9 +100,22 @@ export const favouritesCardStyles = css`
     opacity: 0.5;
   }
 
+  /* Aligned to the top, not the middle: when a row (or its neighbour in the
+     other column) grows, nothing in it moves. The margin centres a plain row. */
+  .fav > .thumb,
+  .cell,
+  .stepper {
+    align-self: flex-start;
+    margin-block: 8px;
+  }
+
   .cell {
-    flex: 1 1 auto;
+    flex: 1 1 0;
     min-width: 0;
+    min-height: 56px;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
   }
 
   .name {
@@ -126,12 +144,22 @@ export const favouritesCardStyles = css`
     font-weight: 500;
   }
 
-  .meta .in-cart {
-    color: var(--success-color, #4caf50);
-    font-weight: 500;
+  .stepper {
+    flex: none;
+    display: flex;
+    align-items: center;
   }
 
-  .add {
+  .qty {
+    min-width: 32px;
+    text-align: center;
+    color: var(--success-color, #4caf50);
+    font-size: 1.1rem;
+    font-weight: 500;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .step {
     flex: none;
     display: inline-flex;
     align-items: center;
@@ -145,19 +173,41 @@ export const favouritesCardStyles = css`
     cursor: pointer;
     --mdc-icon-size: 28px;
     transition: opacity 120ms;
+    /* Quick repeated taps must not zoom the page. */
+    touch-action: manipulation;
   }
 
-  .add.has {
+  .minus {
+    width: 48px;
+    height: 48px;
+    color: var(--secondary-text-color);
+    --mdc-icon-size: 24px;
+  }
+
+  .stepper.has .plus:not(:disabled) {
     border-color: var(--success-color, #4caf50);
     color: var(--success-color, #4caf50);
   }
 
-  .add:disabled {
+  /* Too narrow for three controls in a line: stack them, "+" on top, so the
+     name keeps its width and "+" stays under the finger that just tapped it. */
+  @container (max-width: 335px) {
+    .stepper {
+      flex-direction: column-reverse;
+    }
+
+    .qty {
+      padding: 2px 0;
+    }
+  }
+
+  .step:disabled,
+  .step[aria-disabled="true"] {
     opacity: 0.4;
     cursor: default;
   }
 
-  .add:focus-visible {
+  .step:focus-visible {
     outline: 2px solid var(--accent-color, var(--rohlik-accent));
     outline-offset: 2px;
   }
@@ -183,8 +233,40 @@ export const favouritesCardStyles = css`
     font-size: 0.9rem;
   }
 
+  .note {
+    flex: 0 0 100%;
+    box-sizing: border-box;
+    padding: 12px;
+    border-radius: 8px;
+    color: var(--primary-text-color);
+    background: color-mix(in srgb, var(--warning-color, #ff9800) 15%, transparent);
+    font-size: 0.9rem;
+    overflow-wrap: anywhere;
+  }
+
+  .note.lost {
+    background: color-mix(in srgb, var(--error-color, #db4437) 12%, transparent);
+  }
+
+  /* Above the list: a column, where the 100% would be a height. */
+  ha-card > .note {
+    flex: none;
+    margin-bottom: 8px;
+  }
+
+  .note-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 8px;
+  }
+
+  .note-actions .btn {
+    min-height: 44px;
+  }
+
   @media (prefers-reduced-motion: reduce) {
-    .add {
+    .step {
       transition: none;
     }
   }

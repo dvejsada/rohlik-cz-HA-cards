@@ -258,9 +258,13 @@ ones). Booked-out 15-minute windows are summed up as "+N booked out"; `hide_book
 
 ### rohlik-favourites-card
 
-The `favourites` sensor's products: picture, name, amount · price · "N× in cart", 56 px add button
-(`add_to_cart`, one piece). Local accent-insensitive search. While an add is in flight the row shows
-the expected quantity; afterwards the cart is re-read and wins. Options: `device`, `name?`,
+The `favourites` sensor's products: picture, name, amount · price, 56 px add button (`add_to_cart`,
+one piece); in the cart it becomes a − qty + stepper (upright in rows under ~340 px). − deletes the
+product's smallest cart line (`todo.remove_item`) and adds the rest back. While a change is in flight
+the row shows the expected quantity; afterwards the cart is re-read and wins. If the add-back fails
+and the re-read cart confirms it, a persistent note in the row offers to put the previous quantity
+back. Out of stock, nothing could be added back: − asks before removing a line of 2 or more.
+Local accent-insensitive search. Options: `device`, `name?`,
 `show_search`, `show_price`, `hide_out_of_stock`, `max_items` (12, 0 = all). Grid: 12 cols
 (min 6), content-sized.
 

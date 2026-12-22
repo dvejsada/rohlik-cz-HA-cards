@@ -59,12 +59,19 @@ describe("liveCountdownMinutes", () => {
     expect(liveCountdownMinutes(view, at("2026-09-13T16:30:00Z"))).toBeNull();
   });
 
-  it("is null far from the ETA, without an estimate, or before the window", () => {
+  it("is null far from the ETA, or without a current courier estimate before the window", () => {
     expect(liveCountdownMinutes(computeDeliveryState(input({ eta: at("2026-09-13T17:30:00Z") }), NOW), NOW)).toBeNull();
     expect(liveCountdownMinutes(computeDeliveryState(input({ eta: null }), NOW), NOW)).toBeNull();
     const queued = input({ since: new Date("2026-09-13T18:00:00Z") });
     queued.tracking!.status = "in_queue";
+    queued.tracking!.etaSource = "last_known";
     expect(liveCountdownMinutes(computeDeliveryState(queued, NOW), NOW)).toBeNull();
+  });
+
+  it("counts down before the window once the courier has an estimate, even while queued (#19)", () => {
+    const queued = input({ since: new Date("2026-09-13T18:00:00Z") });
+    queued.tracking!.status = "in_queue";
+    expect(liveCountdownMinutes(computeDeliveryState(queued, NOW), NOW)).toBe(16);
   });
 
   it("is null without the integration's remaining-time sensor (older versions)", () => {

@@ -96,6 +96,28 @@ function parseDescription(description: string | null | undefined): ParsedDescrip
   return result;
 }
 
+/** A product a quantity change took out of the cart and could not put back. */
+export interface LostLine {
+  productId: number;
+  name: string;
+  /** Quantity before the change: what "put back" restores. */
+  quantity: number;
+}
+
+/** Adds `line`, or replaces the entry for the same product. */
+export function withLost(lost: LostLine[], line: LostLine): LostLine[] {
+  return [...lost.filter((l) => l.productId !== line.productId), line];
+}
+
+/**
+ * Drops the lost lines that are in the cart after all: put back here or
+ * elsewhere, or added by a request that only seemed to fail.
+ */
+export function stillLost(lost: LostLine[], cart: CartLine[]): LostLine[] {
+  const inCart = new Set(cart.map((line) => line.productId));
+  return lost.filter((l) => !inCart.has(l.productId));
+}
+
 /** Result of parsing free-form quick-add text. */
 export interface QuickAdd {
   quantity: number;

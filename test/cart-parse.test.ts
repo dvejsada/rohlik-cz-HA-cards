@@ -6,6 +6,8 @@ import {
   parseQuickAdd,
   parseTodoItem,
   resolveCheckoutUrl,
+  stillLost,
+  withLost,
   type CartLine,
 } from "../src/cards/cart-card/parse";
 
@@ -231,5 +233,23 @@ describe("resolveCheckoutUrl with a shop", () => {
   it("falls back to the shop's cart page", () => {
     expect(resolveCheckoutUrl(undefined, "https://www.knuspr.de")).toBe("https://www.knuspr.de");
     expect(resolveCheckoutUrl(" https://x.test/cart ", "https://www.knuspr.de")).toBe("https://x.test/cart");
+  });
+});
+
+describe("lost lines", () => {
+  const milk = { productId: 1, name: "Milk", quantity: 2 };
+  const eggs = { productId: 2, name: "Eggs", quantity: 1 };
+
+  it("keeps one entry per product", () => {
+    expect(withLost([milk, eggs], { ...milk, quantity: 3 })).toEqual([eggs, { ...milk, quantity: 3 }]);
+  });
+
+  it("drops products that are in the cart after all", () => {
+    const cart: CartLine[] = [
+      { uid: "a", name: "Milk", quantity: 3, price: 60, productId: 1 },
+      { uid: "b", name: "Unknown", quantity: 1, price: 1 },
+    ];
+    expect(stillLost([milk, eggs], cart)).toEqual([eggs]);
+    expect(stillLost([milk], [])).toEqual([milk]);
   });
 });

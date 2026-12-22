@@ -172,6 +172,15 @@ async function main() {
       await context.close();
     }
 
+    // ---- ordered, with the item list unfolded ----
+    {
+      const { context, page, errors } = await openPreview(browser, "?lang=cs&theme=light&state=ordered&expand=1");
+      allErrors.push(...errors.map((e) => `[ordered/items] ${e}`));
+      await shootElement(page, "rohlik-delivery-card", "delivery-card-items.png");
+      report.push({ state: "ordered/items", errors });
+      await context.close();
+    }
+
     // ---- delivered (mock coverage check only — not in the required PNG set) ----
     {
       const { context, page, errors } = await openPreview(browser, "?lang=cs&theme=light&state=delivered");

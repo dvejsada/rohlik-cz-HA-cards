@@ -147,6 +147,10 @@
       const forcedRows = params.has("rows") ? Number(params.get("rows")) : undefined;
       // ?legacy=1: set the forced rows the pre-2024.11 way (layout_options).
       const legacyLayout = params.get("legacy") === "1";
+      // ?items=many|none: a 40-line order / an integration older than 1.4;
+      // ?expand=1 unfolds the order's item list in the delivery card.
+      const items = ["none", "many"].includes(params.get("items")) ? params.get("items") : "default";
+      const expandItems = params.get("expand") === "1";
       const compactDelivery = params.get("compact") === "1";
       // ?pair=1: the slots card at half width, sharing a row with the account card.
       const pairRow = params.get("pair") === "1";
@@ -181,7 +185,7 @@
         await import("../../../dist/rohlik-cards.js");
         await Promise.all(ALL_TAGS.map((tag) => customElements.whenDefined(tag)));
 
-        const mock = buildHass({ lang, state, cart });
+        const mock = buildHass({ lang, state, cart, items });
         const hass = lang === "de" ? toKnuspr(mock) : mock;
 
         let section;
@@ -256,6 +260,11 @@
 
         // Let every LitElement finish its first render pass.
         await Promise.all(mounted.map((el) => (el.updateComplete ? el.updateComplete : Promise.resolve())));
+        if (expandItems) {
+          const delivery = document.querySelector("rohlik-delivery-card");
+          delivery.shadowRoot.querySelector(".items-toggle").click();
+          await delivery.updateComplete;
+        }
         await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
 
         window.__PREVIEW_READY__ = true;

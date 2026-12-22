@@ -8,6 +8,7 @@ export interface CartCardConfig extends RohlikCardConfig {
   show_search?: boolean;
   group_by_category?: boolean;
   show_brand?: boolean;
+  show_images?: boolean;
   max_items?: number;
   list_max_height?: number;
   min_order?: number;
@@ -22,6 +23,7 @@ export class RohlikCartCardEditor extends RohlikBaseEditor<CartCardConfig> {
   protected readonly defaults: Partial<CartCardConfig> = {
     show_search: true,
     show_brand: true,
+    show_images: true,
     group_by_category: false,
     list_max_height: 360,
     show_order_button: true,
@@ -32,6 +34,7 @@ export class RohlikCartCardEditor extends RohlikBaseEditor<CartCardConfig> {
       { name: "show_search", selector: { boolean: {} } },
       { name: "group_by_category", selector: { boolean: {} } },
       { name: "show_brand", selector: { boolean: {} } },
+      { name: "show_images", selector: { boolean: {} } },
       { name: "max_items", selector: { number: { min: 0, max: 50, mode: "box" } } },
       { name: "list_max_height", selector: { number: { min: 0, max: 2000, step: 10, mode: "box", unit_of_measurement: "px" } } },
       { name: "min_order", selector: { number: { min: 0, max: 1000000, step: 1, mode: "box" } } },

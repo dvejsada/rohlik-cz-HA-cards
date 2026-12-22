@@ -15,6 +15,7 @@ companion badge, `rohlik-delivery-badge`.
 | `accent`               | string  | —       | Overrides the accent colour (defaults to the theme's primary colour). |
 | `show_announcement`    | boolean | `true`  | Show the courier's announcement (`delivery_info`) while ordered/arriving. |
 | `show_order_summary`   | boolean | `true`  | Show the "N items · price" row. |
+| `show_order_items`     | boolean | `true`  | With HA-RohlikCZ 1.4+, make that row a button that unfolds what is in the order. See [Order contents](#order-contents-ha-rohlikcz-14). |
 | `show_express_chip`    | boolean | `true`  | Show the "Express available" chip when `is_express_available` is on. |
 | `show_refresh`         | boolean | `true`  | Show the manual refresh button. |
 | `show_slots`           | boolean | `true`  | In the "no order" state, show up to three compact upcoming-slot rows (Express/Standard/Eco). |
@@ -31,6 +32,7 @@ type: custom:rohlik-delivery-card
 device: 0123456789abcdef0123456789abcdef
 show_announcement: true
 show_order_summary: true
+show_order_items: true
 show_express_chip: true
 show_refresh: true
 show_slots: true
@@ -118,6 +120,24 @@ booked window:
 
 Tracking that belongs to a different order (the previous one, still reported as
 delivered for a few minutes) is ignored.
+
+## Order contents (HA-RohlikCZ 1.4+)
+
+The integration lists the items of the earliest upcoming order in the `items`
+attribute of `is_ordered`. When it does, the "N items · price" row becomes a
+button that unfolds them: picture, name, quantity × packaging and the price of
+the line ("free" for 0).
+
+- Folded by default. The card remembers the choice only while it is on screen
+  and folds the list again when another order takes its place.
+- A long order (more than 12 lines) starts with the first 10 and a "Show all"
+  button. The list has no scrollbar of its own; the card grows.
+- Shown while ordered or arriving. In the "delivered" state it is there only as
+  long as the very same order is still listed as upcoming, so the next order's
+  items never appear under the one that has just arrived.
+- Not in the `compact` layout, nor with `show_order_summary: false`. Without
+  the attribute (an older integration, or items not loaded yet) the row is
+  plain text.
 
 ## Badge — rohlik-delivery-badge
 

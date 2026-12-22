@@ -57,6 +57,7 @@ const GLYPHS = {
   "mdi:heart": "♥",
   "mdi:heart-outline": "♡",
   "mdi:plus": "+",
+  "mdi:minus": "−",
   "mdi:close": "×",
   "mdi:map-marker": "📍",
   "mdi:eye": "👁",
@@ -69,6 +70,8 @@ const GLYPHS = {
   "mdi:human-male-female-child": "👪",
   "mdi:recycle": "♻",
   "mdi:check": "✓",
+  "mdi:chevron-down": "▾",
+  "mdi:chevron-up": "▴",
 };
 
 export function installShims() {
@@ -231,19 +234,19 @@ const SLOTS = {
   },
 };
 
-// ---- 11 realistic Czech grocery cart items ----
+// ---- 11 realistic Czech grocery cart items (`image`: a file in ./thumbs; one has none) ----
 const CART_ITEMS = [
-  { name: "Mléko polotučné 1l", qty: 2, price: 43.8, category: "Mléčné výrobky", brand: "Rohlík", id: 100234 },
-  { name: "Rohlíky tukové 4ks", qty: 3, price: 38.7, category: "Pečivo", brand: "Penam", id: 100456 },
-  { name: "Vejce M 10ks", qty: 1, price: 59.9, category: "Mléčné výrobky", brand: "Rohlík", id: 100789 },
-  { name: "Banány 1kg", qty: 1, price: 34.9, category: "Ovoce a zelenina", brand: "Rohlík", id: 101011 },
-  { name: "Kuřecí prsa 500g", qty: 2, price: 179.8, category: "Maso a ryby", brand: "Vodňanské kuře", id: 101234 },
-  { name: "Jogurt bílý 150g", qty: 4, price: 39.6, category: "Mléčné výrobky", brand: "Danone", id: 101456 },
-  { name: "Toaletní papír 8ks", qty: 1, price: 149.0, category: "Drogerie", brand: "Zewa", id: 101678 },
-  { name: "Minerální voda 1.5l", qty: 6, price: 101.4, category: "Nápoje", brand: "Mattoni", id: 101890 },
-  { name: "Máslo 250g", qty: 2, price: 109.8, category: "Mléčné výrobky", brand: "Madeta", id: 102012 },
+  { name: "Mléko polotučné 1l", qty: 2, price: 43.8, category: "Mléčné výrobky", brand: "Rohlík", id: 100234, image: "milch" },
+  { name: "Rohlíky tukové 4ks", qty: 3, price: 38.7, category: "Pečivo", brand: "Penam", id: 100456, image: "semmel" },
+  { name: "Vejce M 10ks", qty: 1, price: 59.9, category: "Mléčné výrobky", brand: "Rohlík", id: 100789, image: "eier" },
+  { name: "Banány 1kg", qty: 1, price: 34.9, category: "Ovoce a zelenina", brand: "Rohlík", id: 101011, image: "banane" },
+  { name: "Kuřecí prsa 500g", qty: 2, price: 179.8, category: "Maso a ryby", brand: "Vodňanské kuře", id: 101234, image: "haehnchen" },
+  { name: "Jogurt bílý 150g", qty: 4, price: 39.6, category: "Mléčné výrobky", brand: "Danone", id: 101456, image: "joghurt" },
+  { name: "Toaletní papír 8ks", qty: 1, price: 149.0, category: "Drogerie", brand: "Zewa", id: 101678, image: "papier" },
+  { name: "Minerální voda 1.5l", qty: 6, price: 101.4, category: "Nápoje", brand: "Mattoni", id: 101890, image: "wasser" },
+  { name: "Máslo 250g", qty: 2, price: 109.8, category: "Mléčné výrobky", brand: "Madeta", id: 102012, image: "butter" },
   { name: "Mražená zelenina mix 450g", qty: 2, price: 79.8, category: "Mražené potraviny", brand: "Bonduelle", id: 102234 },
-  { name: "Těstoviny špagety 500g", qty: 3, price: 98.7, category: "Trvanlivé potraviny", brand: "Barilla", id: 102456 },
+  { name: "Těstoviny špagety 500g", qty: 3, price: 98.7, category: "Trvanlivé potraviny", brand: "Barilla", id: 102456, image: "nudeln" },
 ];
 
 /** Cart contents for `?cart=`: the 11 items above, none, or 40 (layout checks). */
@@ -258,7 +261,7 @@ function cartItemsFor(kind) {
   return CART_ITEMS;
 }
 
-// ---- Favourites (invented products; 100234 and 100456 are also in CART_ITEMS, so they show "N× in cart") ----
+// ---- Favourites (invented products; 100234 and 100456 are also in CART_ITEMS, so they show the stepper) ----
 const thumb = (name) => new URL(`./thumbs/${name}.svg`, import.meta.url).href;
 
 const FAVOURITES = [
@@ -273,6 +276,44 @@ const FAVOURITES = [
   { id: 300111, name: "Ovesné vločky jemné", amount: "500 g", price: 32.2, currency: "CZK", in_stock: true, on_sale: false, image: null },
   { id: 300112, name: "Bio jogurt bílý 3,6 %", amount: "500 g", price: 37.2, currency: "CZK", in_stock: true, on_sale: false, image: null },
 ];
+
+// ---- Items of the upcoming order (invented; the first 11 are the "ordered" state's order) ----
+const ORDER_ITEMS = [
+  { id: 400101, name: "Mléko polotučné", quantity: 2, price: 43.8, textual_amount: "1 l", image: thumb("milch") },
+  { id: 400102, name: "Rohlíky tukové", quantity: 3, price: 38.7, textual_amount: "4 ks", image: thumb("semmel") },
+  { id: 400103, name: "Vejce M", quantity: 1, price: 59.9, textual_amount: "10 ks", image: thumb("eier") },
+  { id: 400104, name: "Banány", quantity: 1, price: 34.9, textual_amount: "cca 1 kg", image: thumb("banane") },
+  { id: 400105, name: "Kuřecí prsa bez kosti a kůže, chlazená", quantity: 2, price: 179.8, textual_amount: "500 g", image: null },
+  { id: 400106, name: "Jogurt bílý", quantity: 4, price: 39.6, textual_amount: "150 g", image: null },
+  { id: 400107, name: "Toaletní papír třívrstvý", quantity: 1, price: 149, textual_amount: "8 ks", image: null },
+  { id: 400108, name: "Minerální voda perlivá", quantity: 6, price: 101.4, textual_amount: "1,5 l", image: thumb("wasser") },
+  { id: 400109, name: "Máslo", quantity: 2, price: 109.8, textual_amount: "250 g", image: thumb("butter") },
+  { id: 400110, name: "Mražená zelenina mix", quantity: 2, price: 79.8, textual_amount: "450 g", image: null },
+  { id: 400111, name: "Špagety z tvrdé pšenice", quantity: 3, price: 98.7, textual_amount: "500 g", image: thumb("nudeln") },
+  { id: 400112, name: "Jablka Gala", quantity: 1, price: 44.9, textual_amount: "1 kg", image: thumb("apfel") },
+  { id: 400113, name: "Eidam 30 % plátky", quantity: 2, price: 69.8, textual_amount: "100 g", image: null },
+  { id: 400114, name: "Šunka od kosti", quantity: 1, price: 49.9, textual_amount: "150 g", image: null },
+  { id: 400115, name: "Chléb konzumní kmínový", quantity: 1, price: 42.9, textual_amount: "1 200 g", image: null },
+  { id: 400116, name: "Brambory varné typ B", quantity: 1, price: 39.9, textual_amount: "2 kg", image: null },
+  { id: 400117, name: "Rajčata cherry na větvičce", quantity: 1, price: 49.9, textual_amount: "250 g", image: null },
+  { id: 400118, name: "Okurka salátová", quantity: 2, price: 33.8, textual_amount: "1 ks", image: null },
+  { id: 400119, name: "Ovesné vločky jemné", quantity: 1, price: 32.2, textual_amount: "500 g", image: null },
+  { id: 400120, name: "Hladká mouka", quantity: 2, price: 37.8, textual_amount: "1 kg", image: null },
+  { id: 400121, name: "Kečup jemný", quantity: 1, price: 54.9, textual_amount: "500 g", image: null },
+  { id: 400122, name: "Zrnková káva Espresso", quantity: 1, price: 94.6, textual_amount: "250 g", image: null },
+  { id: 400123, name: "Dárek: vánoční sušenky", quantity: 1, price: 0, textual_amount: "1 ks", image: null },
+];
+
+/** The `is_ordered` attributes for `?items=`: the order as above, 40 lines, or without items (before 1.4). */
+function orderAttributes(orderData, kind) {
+  if (kind === "none") return { order_data: orderData };
+  if (kind !== "many") return { order_data: orderData, items: ORDER_ITEMS.slice(0, orderData.itemsCount) };
+  const items = Array.from({ length: 40 }, (_, i) => {
+    const base = ORDER_ITEMS[i % ORDER_ITEMS.length];
+    return { ...base, id: base.id + i * 1000, name: `${base.name} #${i + 1}` };
+  });
+  return { order_data: { ...orderData, itemsCount: items.length }, items };
+}
 
 /** Delivery windows for three days after FIXED_NOW: hours 8-21, 15-min windows on top. */
 function buildDeliverySlots() {
@@ -422,8 +463,9 @@ const MONTHLY_HISTORY = [
  * Builds a full mock `hass` object for `state` ("arriving" | "ordered" |
  * "none" | "delivered") in `lang` ("cs" | "en" | "de"; see mock-de.js for the German data).
  */
-export function buildHass({ lang = "cs", state = "arriving", cart = "default" } = {}) {
-  const cartItems = cartItemsFor(cart);
+export function buildHass({ lang = "cs", state = "arriving", cart = "default", items = "default" } = {}) {
+  // A copy with stable uids: the mock's cart actions below change it.
+  const cartItems = cartItemsFor(cart).map((item, i) => ({ ...item, uid: `cart-item-${i + 1}` }));
   const cartTotal = cartItems.reduce((sum, i) => sum + i.price, 0);
   const states = {};
   const entities = {};
@@ -462,7 +504,7 @@ export function buildHass({ lang = "cs", state = "arriving", cart = "default" } 
       status: "confirmed",
     };
   }
-  add("binary_sensor", "is_ordered", isOrdered ? "on" : "off", orderData ? { order_data: orderData } : {});
+  add("binary_sensor", "is_ordered", isOrdered ? "on" : "off", orderData ? orderAttributes(orderData, items) : {});
 
   add(
     "binary_sensor",
@@ -671,11 +713,13 @@ export function buildHass({ lang = "cs", state = "arriving", cart = "default" } 
       }
       if (msg.type === "todo/item/list") {
         return {
-          items: cartItems.map((item, i) => ({
-            uid: `cart-item-${i + 1}`,
+          items: cartItems.map((item) => ({
+            uid: item.uid,
             summary: `${item.name} (${item.qty}) - ${item.price} CZK`,
             status: "needs_action",
-            description: `Category: ${item.category}\nBrand: ${item.brand}\nProduct ID: ${item.id}`,
+            description:
+              `Category: ${item.category}\nBrand: ${item.brand}\nProduct ID: ${item.id}` +
+              (item.image ? `\nImage: ${thumb(item.image)}` : ""),
           })),
         };
       }
@@ -700,17 +744,42 @@ export function buildHass({ lang = "cs", state = "arriving", cart = "default" } 
           context: {},
           response: {
             search_results: [
-              { id: 200001, name: "Mléko polotučné 1l", price: "21.90 Kč", brand: "Rohlík", amount: "1 l" },
-              { id: 200002, name: "Mléko plnotučné 1l", price: "22.90 Kč", brand: "Rohlík", amount: "1 l" },
-              { id: 200003, name: "Mléko bez laktózy 1l", price: "34.90 Kč", brand: "Zott", amount: "1 l" },
+              { id: 200001, name: "Mléko polotučné 1l", price: "21.90 Kč", brand: "Rohlík", amount: "1 l", image: thumb("milch") },
+              { id: 200002, name: "Mléko plnotučné 1l", price: "22.90 Kč", brand: "Rohlík", amount: "1 l", image: thumb("milch") },
+              { id: 200003, name: "Mléko bez laktózy 1l", price: "34.90 Kč", brand: "Zott", amount: "1 l", image: null },
             ],
           },
         };
       }
+      // Cart changes, so the steppers can be tried out. Only the to-do list
+      // follows (cards re-read it themselves); the cart sensors stay as they are.
+      if (domain === "todo" && service === "remove_item") {
+        const index = cartItems.findIndex((item) => item.uid === data.item);
+        if (index >= 0) cartItems.splice(index, 1);
+      }
+      if (domain === "rohlikcz" && service === "add_to_cart") {
+        const line = cartItems.find((item) => item.id === data.product_id);
+        const product = FAVOURITES.find((item) => item.id === data.product_id);
+        if (line) {
+          line.price = Math.round((line.price / line.qty) * (line.qty + data.quantity) * 10) / 10;
+          line.qty += data.quantity;
+        } else if (product) {
+          cartItems.push({
+            uid: `cart-item-new-${callLog.length}`,
+            name: product.name,
+            qty: data.quantity,
+            price: Math.round(product.price * data.quantity * 10) / 10,
+            category: "Oblíbené",
+            brand: "Rohlík",
+            id: product.id,
+          });
+        }
+      }
       if (domain === "rohlikcz" && service === "get_cart_content") {
-        const products = cartItems.map((item, i) => ({
-          id: String(item.id), cart_item_id: `cart-item-${i + 1}`, name: item.name, quantity: item.qty,
+        const products = cartItems.map((item) => ({
+          id: String(item.id), cart_item_id: item.uid, name: item.name, quantity: item.qty,
           price: item.price, category_name: item.category, brand: item.brand, currency: "CZK",
+          image: item.image ? thumb(item.image) : null,
         }));
         return { context: {}, response: { total_items: products.length, products } };
       }

@@ -62,6 +62,7 @@ function shop(quantity: number, copyQuantity = quantity) {
                 quantity: sim.cart.quantity,
                 price: 20,
                 currency: "CZK",
+image: "https://cdn.example/milk.jpg",
               },
             ]
           : [];
@@ -104,7 +105,7 @@ describe("readLiveCart", () => {
   it("reads the shop's products like the to-do list's lines", async () => {
     const { access } = shop(2);
     expect(await readLiveCart(access)).toEqual([
-      { uid: "u1", name: "Milk", quantity: 2, price: 20, productId: MILK, currency: "CZK" },
+      { uid: "u1", name: "Milk", quantity: 2, price: 20, productId: MILK, currency: "CZK", image: "https://cdn.example/milk.jpg" },
     ]);
   });
 

@@ -232,6 +232,87 @@ export const deliveryCardStyles = css`
     flex: 1;
   }
 
+  /* The summary row as a button. It fills the row's own padding, so the whole
+     row is the touch target and the text sits where the plain row has it. */
+  .items-toggle {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    flex: 1;
+    min-width: 0;
+    min-height: 44px;
+    margin: -8px 0;
+    padding: 0;
+    border: none;
+    border-radius: var(--ha-border-radius-md, 8px);
+    background: none;
+    color: inherit;
+    font: inherit;
+    text-align: start;
+    cursor: pointer;
+  }
+
+  .items-toggle ha-icon {
+    color: var(--secondary-text-color);
+    --mdc-icon-size: 24px;
+    flex-shrink: 0;
+  }
+
+  .items-toggle:focus-visible,
+  .show-all:focus-visible {
+    outline: 2px solid var(--rohlik-accent, var(--primary-color));
+    outline-offset: 2px;
+  }
+
+  /* No height cap or scrolling of its own: the card grows with the list. */
+  .items {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+
+  .item {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 6px 0;
+    border-bottom: 1px solid var(--divider-color);
+  }
+
+  .item-text {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .item-name {
+    color: var(--primary-text-color);
+    font-size: 0.9rem;
+    line-height: 1.3;
+    overflow-wrap: anywhere;
+  }
+
+  .item-meta {
+    margin-top: 2px;
+    color: var(--secondary-text-color);
+    font-size: 0.8rem;
+  }
+
+  .item-price {
+    flex-shrink: 0;
+    color: var(--primary-text-color);
+    font-size: 0.85rem;
+    font-weight: 500;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+
+  .show-all {
+    display: flex;
+    min-height: 44px;
+    margin: 8px auto 0;
+  }
+
   .reserved-line {
     color: var(--secondary-text-color);
     font-size: 0.8rem;

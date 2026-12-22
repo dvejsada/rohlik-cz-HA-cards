@@ -1,4 +1,4 @@
-import { html, nothing, type TemplateResult, type CSSResultGroup } from "lit";
+import { html, nothing, type TemplateResult, type CSSResultGroup, type PropertyValues } from "lit";
 import { customElement, state as litState } from "lit/decorators.js";
 import { classMap } from "lit/directives/class-map.js";
 import { styleMap } from "lit/directives/style-map.js";
@@ -6,6 +6,7 @@ import { RohlikBaseCard, type RohlikCardConfig } from "../../core/base-card";
 import type { HomeAssistant, LovelaceGridOptions } from "../../core/types";
 import { registerCard, suggestForKeys } from "../../core/register";
 import { sharedStyles } from "../../core/styles";
+import { renderThumb, thumbStyles } from "../../core/thumb";
 import { getConfigEntryId, callRohlik, openMoreInfo } from "../../core/actions";
 import { formatTime, formatRelativeDay, formatCountdown, formatDistance, formatMinutes } from "../../core/format";
 import {
@@ -20,6 +21,7 @@ import {
   type DeliveryView,
 } from "./state";
 import { readDeliveryInput } from "./input";
+import { firstItems, itemsOfShownOrder, listedOrderId, type OrderItem } from "./items";
 import { deliveryCardStyles } from "./styles";
 import { strings } from "./strings";
 import "./editor";
@@ -28,6 +30,8 @@ export interface DeliveryCardConfig extends RohlikCardConfig {
   type: "custom:rohlik-delivery-card";
   show_announcement?: boolean;
   show_order_summary?: boolean;
+  /** Let the item count in the summary row unfold the ordered items (HA-RohlikCZ 1.4+). */
+  show_order_items?: boolean;
   show_express_chip?: boolean;
   show_refresh?: boolean;
   /** Show up to three compact upcoming-slot rows in the "no order" state. */
@@ -73,13 +77,21 @@ const SLOT_ICON: Record<DeliverySlotKey, string> = {
  */
 @customElement("rohlik-delivery-card")
 export class RohlikDeliveryCard extends RohlikBaseCard<DeliveryCardConfig> {
-  static styles: CSSResultGroup = [sharedStyles, deliveryCardStyles];
+  static styles: CSSResultGroup = [sharedStyles, thumbStyles, deliveryCardStyles];
 
   protected readonly strings = strings;
 
   @litState() private refreshing = false;
 
   @litState() private refreshError: string | null = null;
+
+  /** The order's item list is unfolded; not persisted, folds up for a new order. */
+  @litState() private itemsOpen = false;
+
+  @litState() private allItems = false;
+
+  /** The last known upcoming order, to notice when another one takes its place. */
+  private itemsOrderId: string | null = null;
 
   private tickTimer: ReturnType<typeof setInterval> | undefined;
 
@@ -105,6 +117,16 @@ export class RohlikDeliveryCard extends RohlikBaseCard<DeliveryCardConfig> {
       clearInterval(this.tickTimer);
       this.tickTimer = undefined;
     }
+  }
+
+  protected willUpdate(changed: PropertyValues<this>): void {
+    super.willUpdate(changed);
+    // A missing id (integration reloading, a failed poll) is no new order.
+    const orderId = listedOrderId(this.state("is_ordered"));
+    if (orderId === null || orderId === this.itemsOrderId) return;
+    this.itemsOrderId = orderId;
+    this.itemsOpen = false;
+    this.allItems = false;
   }
 
   protected estimatedCardSize(): number {
@@ -151,6 +173,15 @@ export class RohlikDeliveryCard extends RohlikBaseCard<DeliveryCardConfig> {
     this.onHeaderTap();
   };
 
+  private toggleItems = (): void => {
+    this.itemsOpen = !this.itemsOpen;
+    this.allItems = false;
+  };
+
+  private toggleAllItems = (): void => {
+    this.allItems = !this.allItems;
+  };
+
   private onRefresh = async (ev: Event): Promise<void> => {
     ev.stopPropagation();
     if (this.refreshing) return;
@@ -182,11 +213,16 @@ export class RohlikDeliveryCard extends RohlikBaseCard<DeliveryCardConfig> {
       `;
     }
 
-    const view = this.getView();
+    const input = this.buildInput();
+    const view = computeDeliveryState(input, new Date());
+    const items =
+      this.config.show_order_items !== false
+        ? itemsOfShownOrder(this.state("is_ordered"), view.state, input.tracking?.orderId)
+        : [];
 
     return html`
       <ha-card class=${classMap(this.closeClass(view))} style=${styleMap(this.accentStyle)}>
-        ${this.config.compact ? this.renderCompact(view) : this.renderFull(view)}
+        ${this.config.compact ? this.renderCompact(view) : this.renderFull(view, items)}
       </ha-card>
     `;
   }
@@ -235,7 +271,7 @@ export class RohlikDeliveryCard extends RohlikBaseCard<DeliveryCardConfig> {
     `;
   }
 
-  private renderFull(view: DeliveryView): TemplateResult {
+  private renderFull(view: DeliveryView, items: OrderItem[]): TemplateResult {
     const showAnnouncement =
       this.config.show_announcement !== false &&
       (view.state === "arriving" || view.state === "ordered") &&
@@ -282,7 +318,11 @@ export class RohlikDeliveryCard extends RohlikBaseCard<DeliveryCardConfig> {
         : nothing}
       ${showSlots ? this.renderSlots(view) : nothing}
       ${showAnnouncement ? html`<div class="row">${this.renderAnnouncement(view)}</div>` : nothing}
-      ${showSummary ? html`<div class="row">${this.renderSummary(view)}</div>` : nothing}
+      ${showSummary
+        ? items.length
+          ? this.renderExpandableSummary(view, items)
+          : html`<div class="row">${this.renderSummary(view)}</div>`
+        : nothing}
       ${this.refreshError ? html`<div class="error">${this.refreshError}</div>` : nothing}
       ${showRefresh || showShopLink
         ? html`
@@ -480,10 +520,67 @@ export class RohlikDeliveryCard extends RohlikBaseCard<DeliveryCardConfig> {
     `;
   }
 
-  private renderSummary(view: DeliveryView): TemplateResult {
+  private summaryText(view: DeliveryView): string {
     const itemsLabel = this.t("items_count", { count: view.summaryItems ?? 0 });
     const priceLabel = view.summaryPrice != null ? this.money(view.summaryPrice) : "";
-    return html`<span>${[itemsLabel, priceLabel].filter(Boolean).join(" · ")}</span>`;
+    return [itemsLabel, priceLabel].filter(Boolean).join(" · ");
+  }
+
+  private renderSummary(view: DeliveryView): TemplateResult {
+    return html`<span>${this.summaryText(view)}</span>`;
+  }
+
+  /** The summary row as a button that unfolds the ordered items below it. */
+  private renderExpandableSummary(view: DeliveryView, items: OrderItem[]): TemplateResult {
+    const summary = this.summaryText(view);
+    const first = firstItems(items);
+    const visible = this.allItems ? items : first;
+    return html`
+      <div class="row">
+        <button
+          class="items-toggle"
+          aria-expanded=${this.itemsOpen ? "true" : "false"}
+          aria-controls="order-items"
+          aria-label=${`${summary}, ${this.t("order_items")}`}
+          @click=${this.toggleItems}
+        >
+          <span>${summary}</span>
+          <ha-icon icon=${this.itemsOpen ? "mdi:chevron-up" : "mdi:chevron-down"}></ha-icon>
+        </button>
+      </div>
+      <div id="order-items" ?hidden=${!this.itemsOpen}>
+        ${this.itemsOpen
+          ? html`
+              <ul class="items" aria-label=${this.t("order_items")}>
+                ${visible.map((item) => this.renderItem(item))}
+              </ul>
+              ${first.length < items.length
+                ? html`
+                    <button class="btn ghost show-all" @click=${this.toggleAllItems}>
+                      ${this.allItems ? this.t("show_less") : this.t("show_all", { count: items.length })}
+                    </button>
+                  `
+                : nothing}
+            `
+          : nothing}
+      </div>
+    `;
+  }
+
+  private renderItem(item: OrderItem): TemplateResult {
+    const quantity = item.quantity != null ? `${item.quantity}\u00a0×` : "";
+    const meta = [quantity, item.amount].filter(Boolean).join(" ");
+    const price = item.price === 0 ? this.t("free") : item.price != null ? this.money(item.price) : "";
+    return html`
+      <li class="item">
+        ${renderThumb(item.image)}
+        <div class="item-text">
+          <div class="item-name">${item.name}</div>
+          ${meta ? html`<div class="item-meta">${meta}</div>` : nothing}
+        </div>
+        <span class="item-price">${price}</span>
+      </li>
+    `;
   }
 }
 

@@ -18,7 +18,7 @@ import { fileURLToPath } from "node:url";
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(__dirname, "../../..");
 const IMAGES_DIR = path.join(REPO_ROOT, "docs/images");
-const PORT = 4173;
+const PORT = Number(process.env.PORT ?? 4173);
 
 // The pinned playwright version's bundled Chromium revision isn't the one
 // preinstalled at PLAYWRIGHT_BROWSERS_PATH in this environment — point at

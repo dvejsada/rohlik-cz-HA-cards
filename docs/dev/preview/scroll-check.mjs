@@ -22,7 +22,7 @@ import { fileURLToPath } from "node:url";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(__dirname, "../../..");
-const PORT = 4174;
+const PORT = Number(process.env.PORT ?? 4174);
 /**
  * Chromium to drive: an explicit override, else this environment's
  * preinstalled binary, else whatever Playwright resolves on its own (CI,

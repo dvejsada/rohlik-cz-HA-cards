@@ -1,4 +1,5 @@
 import type { HassEntity } from "../../core/types";
+import { imageUrl } from "../../core/thumb";
 import type { CartLine } from "../cart-card/parse";
 
 /** One favourite product as exposed by the HA-RohlikCZ `favourites` sensor. */
@@ -34,7 +35,6 @@ export function readFavourites(entity: HassEntity | undefined): FavouriteProduct
     const id = num(item["id"]);
     const name = text(item["name"]);
     if (id === null || !name) continue;
-    const image = text(item["image"]);
     out.push({
       id,
       name,
@@ -42,7 +42,7 @@ export function readFavourites(entity: HassEntity | undefined): FavouriteProduct
       price: num(item["price"]),
       inStock: item["in_stock"] !== false,
       onSale: item["on_sale"] === true,
-      image: /^https?:\/\//i.test(image) ? image : null,
+      image: imageUrl(item["image"]),
     });
   }
   return out;

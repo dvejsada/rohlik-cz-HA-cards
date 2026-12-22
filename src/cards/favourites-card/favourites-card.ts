@@ -7,6 +7,7 @@ import { RohlikBaseCard } from "../../core/base-card";
 import type { HomeAssistant, LovelaceGridOptions } from "../../core/types";
 import { registerCard, suggestForKeys } from "../../core/register";
 import { sharedStyles } from "../../core/styles";
+import { renderThumb, thumbStyles } from "../../core/thumb";
 import { getConfigEntryId, callRohlik } from "../../core/actions";
 import { parseTodoItem, type CartLine, type TodoItemInput } from "../cart-card/parse";
 import {
@@ -31,7 +32,7 @@ const DEFAULT_MAX_ITEMS = 12;
  */
 @customElement("rohlik-favourites-card")
 export class RohlikFavouritesCard extends RohlikBaseCard<FavouritesCardConfig> {
-  static styles: CSSResultGroup = [sharedStyles, favouritesCardStyles];
+  static styles: CSSResultGroup = [sharedStyles, thumbStyles, favouritesCardStyles];
 
   protected readonly strings = strings;
 
@@ -282,9 +283,7 @@ export class RohlikFavouritesCard extends RohlikBaseCard<FavouritesCardConfig> {
 
     return html`
       <div class=${classMap({ row: true, fav: true, out: !item.inStock })}>
-        ${item.image
-          ? html`<img class="thumb" src=${item.image} alt="" loading="lazy" referrerpolicy="no-referrer" />`
-          : html`<div class="thumb placeholder" aria-hidden="true"></div>`}
+        ${renderThumb(item.image)}
         <div class="cell">
           <div class="name">${item.name}</div>
           <div class="meta">${meta.map((part, i) => html`${i ? " · " : ""}${part}`)}</div>

@@ -6,21 +6,6 @@ export const favouritesCardStyles = css`
     --rohlik-thumb-size: 56px;
   }
 
-  /* Product shots are cut out on white, so a white tile keeps them readable
-     in the dark theme too. */
-  .thumb {
-    flex: none;
-    width: var(--rohlik-thumb-size);
-    height: var(--rohlik-thumb-size);
-    border-radius: 6px;
-    object-fit: contain;
-    background: #fff;
-  }
-
-  .thumb.placeholder {
-    background: var(--secondary-background-color, rgba(127, 127, 127, 0.12));
-  }
-
   .header .count {
     color: var(--secondary-text-color);
     font-size: 0.9rem;

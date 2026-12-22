@@ -16,7 +16,10 @@ import {
   groupByCategory,
   resolveCheckoutUrl,
   moveHighlight,
+  stillLost,
+  withLost,
   type CartLine,
+  type LostLine,
   type TodoItemInput,
 } from "./parse";
 import "./editor";
@@ -73,7 +76,12 @@ export class RohlikCartCard extends RohlikBaseCard<CartCardConfig> {
 
   @state() private lines: CartLine[] = [];
   @state() private loading = false;
+  /** Why the last action failed; stays until dismissed or the next action. */
   @state() private error: string | null = null;
+  /** Set while the cart contents can't be read; owned by `loadItems`. */
+  @state() private loadError: string | null = null;
+  /** Products a failed quantity change left out of the cart. */
+  @state() private lostLines: LostLine[] = [];
   @state() private expanded = false;
 
   @state() private searchQuery = "";
@@ -364,7 +372,6 @@ export class RohlikCartCard extends RohlikBaseCard<CartCardConfig> {
     if (!entityId) return;
     const seq = ++this.loadSeq;
     this.loading = true;
-    this.error = null;
     try {
       const result = await this.hass.callWS<{ items: TodoItemInput[] }>({
         type: "todo/item/list",
@@ -374,9 +381,11 @@ export class RohlikCartCard extends RohlikBaseCard<CartCardConfig> {
       this.lines = (result.items ?? [])
         .map((item) => parseTodoItem(item))
         .filter((line): line is CartLine => line !== null);
+      this.loadError = null;
+      this.lostLines = stillLost(this.lostLines, this.lines);
     } catch {
       if (seq !== this.loadSeq) return;
-      this.error = this.t("load_error");
+      this.loadError = this.t("load_error");
     } finally {
       if (seq === this.loadSeq) this.loading = false;
     }
@@ -423,28 +432,67 @@ export class RohlikCartCard extends RohlikBaseCard<CartCardConfig> {
     this.totalOverride = Math.max(0, (this.totalOverride ?? this.sensorTotal()) + (newPrice - line.price));
     this.error = null;
 
+    let removed = false;
     try {
+      // Everything that can fail beforehand goes before the remove.
+      const configEntryId = await this.ensureConfigEntryId();
+      if (!configEntryId) throw new Error("no config_entry_id for shopping_cart device");
       await this.hass.callService(
         "todo",
         "remove_item",
         { item: line.uid },
         { entity_id: entityId },
       );
-      const configEntryId = await this.ensureConfigEntryId();
-      if (!configEntryId) throw new Error("no config_entry_id for shopping_cart device");
+      removed = true;
       await callRohlik(this.hass, configEntryId, "add_to_cart", {
         product_id: line.productId,
         quantity: newQuantity,
       });
     } catch {
-      this.lines = previousLines;
-      this.error = this.t("action_error");
+      if (removed) {
+        // The line is gone from the cart: say so and offer to put it back.
+        // The reload below drops this again if the add went through after all.
+        this.lines = this.lines.filter((l) => l.uid !== line.uid);
+        this.lostLines = withLost(this.lostLines, {
+          productId: line.productId,
+          name: line.name,
+          quantity: line.quantity,
+        });
+      } else {
+        this.lines = previousLines;
+        this.error = this.t("action_error");
+      }
     } finally {
       // The remove succeeded but the re-add may not have: always reload at
       // the end so the card shows the cart as it really is.
       this.reloadDeferred = true;
       this.finishEdit(line.uid);
     }
+  }
+
+  /** Adds a lost product again; it stays listed until the cart really has it. */
+  private async putBack(line: LostLine): Promise<void> {
+    if (this.addingName !== null) return;
+    this.addingName = line.name;
+    this.error = null;
+    try {
+      const configEntryId = await this.ensureConfigEntryId();
+      if (!configEntryId) throw new Error("no config_entry_id for shopping_cart device");
+      await callRohlik(this.hass, configEntryId, "add_to_cart", {
+        product_id: line.productId,
+        quantity: line.quantity,
+      });
+      this.dismissLost(line);
+    } catch {
+      this.error = this.t("search_add_error");
+    } finally {
+      await this.loadItems();
+      this.addingName = null;
+    }
+  }
+
+  private dismissLost(line: LostLine): void {
+    this.lostLines = this.lostLines.filter((l) => l.productId !== line.productId);
   }
 
   private onSearchInput = (ev: InputEvent): void => {
@@ -576,7 +624,7 @@ export class RohlikCartCard extends RohlikBaseCard<CartCardConfig> {
     const configEntryId = await this.ensureConfigEntryId();
     if (!configEntryId) return;
     const { quantity } = parseQuickAdd(this.searchQuery.trim());
-    // add_to_cart triggers a full integration refresh before it returns, so
+    // add_to_cart re-reads the cart before it returns, so
     // give feedback right away: close the popover, clear the box and show an
     // "Adding…" status line until the cart reloads.
     this.clearSearch();
@@ -671,7 +719,14 @@ export class RohlikCartCard extends RohlikBaseCard<CartCardConfig> {
               ${this.t("below_minimum_by", { amount: this.money(minOrder - total) })}
             </div>`
           : nothing}
-        ${this.error ? html`<div class="error">${this.error}</div>` : nothing}
+        ${this.loadError ? this.renderError(this.loadError) : nothing}
+        ${this.error
+          ? html`<div class="error" role="alert">
+              <span class="error-text">${this.error}</span>
+              ${this.renderDismiss(() => (this.error = null))}
+            </div>`
+          : nothing}
+        ${this.lostLines.map((line) => this.renderLost(line))}
         ${showSearch ? this.renderSearch() : nothing}
         ${this.addingName !== null
           ? html`<div class="adding">${this.renderSpinner()} ${this.t("adding", { name: this.addingName })}</div>`
@@ -692,6 +747,26 @@ export class RohlikCartCard extends RohlikBaseCard<CartCardConfig> {
           </div>
         </div>
       </ha-card>
+    `;
+  }
+
+  private renderDismiss(onClick: () => void): TemplateResult {
+    return html`
+      <button class="icon-btn" title=${this.t("dismiss")} aria-label=${this.t("dismiss")} @click=${onClick}>
+        <ha-icon icon="mdi:close"></ha-icon>
+      </button>
+    `;
+  }
+
+  private renderLost(line: LostLine): TemplateResult {
+    return html`
+      <div class="error lost" role="alert">
+        <span class="error-text">${this.t("lost_line", { name: line.name })}</span>
+        <button class="btn ghost" ?disabled=${this.addingName !== null} @click=${() => void this.putBack(line)}>
+          ${this.t("put_back", { count: line.quantity })}
+        </button>
+        ${this.renderDismiss(() => this.dismissLost(line))}
+      </div>
     `;
   }
 

@@ -71,6 +71,17 @@ export function piecesOf(lines: CartLine[], productId: number): number {
   return lines.reduce((sum, line) => (line.productId === productId ? sum + line.quantity : sum), 0);
 }
 
+/**
+ * `lines` with one product as in `fresh`. For changes that run in parallel:
+ * a read made for one product may predate the change of another.
+ */
+export function withProduct(lines: CartLine[], fresh: CartLine[], productId: number): CartLine[] {
+  return [
+    ...lines.filter((line) => line.productId !== productId),
+    ...fresh.filter((line) => line.productId === productId),
+  ];
+}
+
 interface Settled {
   lines: CartLine[] | null;
   /** The lines come from the shop, not from Home Assistant's copy. */

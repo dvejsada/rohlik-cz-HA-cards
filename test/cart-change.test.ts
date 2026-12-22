@@ -5,6 +5,7 @@ import {
   piecesOf,
   readLiveCart,
   setLineQuantity,
+  withProduct,
   type CartAccess,
 } from "../src/cards/cart-card/change";
 import type { HomeAssistant } from "../src/core/types";
@@ -204,5 +205,20 @@ describe("addPieces", () => {
     sim.add = "rejected";
     const { added, lines } = await addPieces(access, MILK, 1, 2);
     expect([added, piecesOf(lines!, MILK)]).toEqual([false, 5]);
+  });
+});
+
+describe("withProduct", () => {
+  it("takes only the one product from the newer read", () => {
+    const line = (productId: number, quantity: number) => ({
+      uid: `${productId}`,
+      name: "",
+      quantity,
+      price: 1,
+      productId,
+    });
+    const merged = withProduct([line(1, 1), line(2, 5)], [line(1, 2), line(2, 4)], 1);
+    expect([piecesOf(merged, 1), piecesOf(merged, 2)]).toEqual([2, 5]);
+    expect(withProduct([line(1, 1)], [], 1)).toEqual([]);
   });
 });

@@ -64,10 +64,14 @@ checkout_url: https://www.rohlik.cz/kosik
     the adjusted cart total, ignores the integration's intermediate
     refreshes (which would otherwise flash the line as removed), and
     reloads the true list once when the edit finishes.
-  - If the re-add fails (e.g. the product went out of stock), the card
-    reverts to the pre-edit quantity and shows an inline error; the item
-    may briefly disappear from the real cart until the reload confirms the
-    outcome.
+  - If the remove fails, the card reverts to the pre-edit quantity and shows
+    an inline error.
+  - If the re-add fails (e.g. the product went out of stock), the item is no
+    longer in the cart. The card says so and offers **Put back N×**, which adds
+    the previous quantity again. The message stays until the product is back in
+    the cart or you dismiss it, and never shows if the reload finds the product
+    there after all. HA-RohlikCZ reports a failed add since 1.4.0-beta2; older
+    versions don't, so the line just disappears there.
   - Both steps disable that row's controls until they resolve, so repeated
     clicks can't race each other.
 - **Search** (`show_search`): typing debounces 400 ms and requires at least

@@ -212,6 +212,17 @@ function phaseOf(tracking: TrackingInput): DeliveryPhase | null {
   return null;
 }
 
+/**
+ * A courier's own estimate for today, as opposed to the booked slot or a
+ * leftover one. The "arriving" headline is a bare clock time, so an estimate
+ * for another day must not trigger it.
+ */
+function hasCourierEta(input: DeliveryStateInput, now: Date): boolean {
+  const source = input.tracking?.etaSource;
+  if (!input.eta || (source !== "tracking" && source !== "announcement")) return false;
+  return input.eta.toDateString() === now.toDateString();
+}
+
 function resolveState(input: DeliveryStateInput, now: Date): DeliveryStateKind {
   const tracking = input.tracking;
   const matches = trackingMatches(input);
@@ -228,6 +239,9 @@ function resolveState(input: DeliveryStateInput, now: Date): DeliveryStateKind {
   if (!input.isOrdered && matches && tracking?.status === "in_queue") return "ordered";
   if (input.isOrdered) {
     if (input.since && now.getTime() >= input.since.getTime()) return "arriving";
+    // Couriers often come before the booked window: once there is an estimate,
+    // it is the time to show, also while the courier is still queued (#19).
+    if (hasCourierEta(input, now)) return "arriving";
     return "ordered";
   }
   const recent = input.recentDelivery;

@@ -202,7 +202,8 @@ Known gaps: no order item list; no quantity update.
 
 States, evaluated in this order:
 
-1. **arriving** — `is_ordered` on and now ≥ `next_order_since`: headline = `delivery_time`
+1. **arriving** — `is_ordered` on and now ≥ `next_order_since`, a courier on the way, or a courier
+   estimate for today (source `tracking`/`announcement`, issue #19): headline = `delivery_time`
    formatted as HH:MM with "estimated" caption; progress track from since→till with ETA marker;
    announcement row from `delivery_info` (state text + `Additional Content`, `Updated At`).
 2. **ordered** — `is_ordered` on, before window: headline = window start (relative: "Today 17:00",
@@ -234,7 +235,8 @@ add button (qty 1) → `add_to_cart`; Enter on the box with no result selected �
 with `"<qty> <name>"` parsing (leading integer = qty).
 Item rows parsed from todo items: picture, name, category · brand, stepper (− qty +), line price, remove ×.
 Stepper: − to 0 or × → `todo.remove_item`; other changes → remove then `add_to_cart(product_id, newQty)`,
-optimistic, revert + inline error on failure.
+optimistic. A failed remove reverts with an inline error; a failed re-add shows the product as lost
+with a "put back" button until it is in the cart again or dismissed.
 `show_images` (true): product pictures in the cart and the search results; no picture column when none
 of the rows has one, an empty tile when only some lack it.
 `max_items` (unset: all on desktop, 8 on touch) collapses the rest behind "Show all N". `group_by_category` (false).

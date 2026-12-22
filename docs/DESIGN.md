@@ -79,6 +79,9 @@ Decisions already taken (do not re-open):
   to the shop). The slots card fetches it once per `revision`.
 - **`favourites`** sensor (disabled by default): state = count, attributes `products`:
   `[{ id, name, amount, price, currency, in_stock, on_sale, image }]` and `updated`.
+- **`is_ordered`** gains `items`: the lines of the same order as `order_data`, `[{ id, name, quantity,
+  price, textual_amount, image }]` with `price` for the whole line. Empty until the integration has
+  fetched them. The delivery card reads them through `cards/delivery-card/items.ts`.
 - **Cart actions** re-read the cart before they return, and `add_to_cart` /
   `search_and_add_to_cart` **fail** when the shop doesn't confirm the add (they used to report
   success). A quantity change leaves the to-do state (the number of lines) as it was; only
@@ -110,7 +113,7 @@ name, so entity IDs look like `sensor.dan_vejsada_cart_total` — never rely on 
 
 | translation_key        | meaning | attributes |
 |------------------------|---------|------------|
-| `is_ordered`           | an upcoming order exists | `order_data`: raw order dict of the earliest upcoming order: `id`, `orderTime`, `itemsCount`, `priceComposition.total.amount`, `deliverySlot.since`, `deliverySlot.till`, `status` (may be absent) |
+| `is_ordered`           | an upcoming order exists | `order_data`: raw order dict of the earliest upcoming order: `id`, `orderTime`, `itemsCount`, `priceComposition.total.amount`, `deliverySlot.since`, `deliverySlot.till`, `status` (may be absent); `items` (1.4+): that order's lines, see above |
 | `is_reserved`          | a timeslot is reserved | raw `reservationDetail` dict from the API (keys vary; show generically, e.g. look for `since`/`till`/`expiresAt`-like ISO strings) |
 | `is_express_available` | express slot has capacity > 0 | none |
 | `is_premium`           | Xtra membership active | `type`, `payment_type`, `expiration_date`, `remaining_days`, `start_date`, `end_date`, `remaining_orders_without_limit`, `remaining_free_express` |
@@ -181,7 +184,7 @@ returns `{ context, response }`.
 | `rohlikcz.refresh_slots` | | none (cheap, pollable) |
 | `rohlikcz.update_delivery_times` | | none (cheap, pollable) |
 
-Known gaps: no order item list; no quantity update.
+Known gaps: no item list of delivered orders; no quantity update.
 
 ## HA frontend APIs used
 
@@ -215,7 +218,11 @@ States, evaluated in this order:
    if `is_reserved`, "Express available" if `is_express_available`.
 
 Options: `device` (req), `name?`, `show_announcement` (true), `show_order_summary` (true),
-`show_express_chip` (true), `show_refresh` (true), `compact` (false), `tap_action?`.
+`show_order_items` (true), `show_express_chip` (true), `show_refresh` (true), `compact` (false), `tap_action?`.
+Order contents: with `is_ordered.items` the summary row is a button (`aria-expanded`) that unfolds the
+lines, folded by default, per card instance, folded again when `order_data.id` changes; over 12
+lines the first 10 and a "Show all" button instead of a nested scroller. In "delivered" only while the tracked order id equals
+the listed one. Not in `compact`.
 Refresh button calls `update_delivery_times` (arriving/ordered) or `refresh_slots` (none).
 Tap on the card opens more-info for `is_ordered`.
 Grid: full 12 cols, content-sized (min 6 cols); compact 6×2.

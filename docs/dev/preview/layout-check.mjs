@@ -97,6 +97,11 @@ function scenarios() {
       list.push({ pointer, width, state: "none", lang: "cs", cart: "default", windows: true });
     }
     list.push({ pointer, width: 400, state: "none", lang: "cs", cart: "default", windows: true, rows: 4 });
+    // Delivery card with the item list of a 40-line order unfolded, and with a
+    // summary row that can't unfold (integration older than 1.4).
+    list.push({ pointer, width: 300, state: "arriving", lang: "cs", cart: "default", items: "many", expand: true });
+    list.push({ pointer, width: 400, state: "arriving", lang: "en", cart: "default", items: "many", expand: true, rows: 4 });
+    list.push({ pointer, width: 400, state: "ordered", lang: "cs", cart: "default", items: "none" });
     // Two content-sized cards sharing a row: both fill the row's height.
     list.push({ pointer, width: 600, state: "arriving", lang: "cs", cart: "default", pair: true });
     // The same fixed height set the pre-2024.11 way (layout_options.grid_rows).
@@ -273,6 +278,8 @@ async function main() {
         ...(s.compactcols ? { compactcols: String(s.compactcols) } : {}),
         ...(s.pair ? { pair: "1" } : {}),
         ...(s.windows ? { windows: "1" } : {}),
+        ...(s.items ? { items: s.items } : {}),
+        ...(s.expand ? { expand: "1" } : {}),
       });
       await page.goto(`http://127.0.0.1:${PORT}/docs/dev/preview/index.html?${query}`);
       await page.waitForFunction(
@@ -295,7 +302,7 @@ async function main() {
       await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
       const initError = await page.evaluate(() => window.__PREVIEW_ERROR__ || null);
       const problems = initError ? [`preview failed: ${initError}`] : await page.evaluate(inspect, { touch: s.pointer === "touch" });
-      const label = `${s.pointer} ${s.width}px ${s.state} ${s.lang} cart=${s.cart}${s.rows ? ` rows=${s.rows}` : ""}${s.legacy ? " (layout_options)" : ""}${s.compact ? " compact" : ""}${s.compactcols ? ` cols=${s.compactcols}` : ""}${s.pair ? " pair" : ""}`;
+      const label = `${s.pointer} ${s.width}px ${s.state} ${s.lang} cart=${s.cart}${s.rows ? ` rows=${s.rows}` : ""}${s.legacy ? " (layout_options)" : ""}${s.compact ? " compact" : ""}${s.compactcols ? ` cols=${s.compactcols}` : ""}${s.pair ? " pair" : ""}${s.items ? ` items=${s.items}` : ""}${s.expand ? " expanded" : ""}`;
       for (const p of [...problems, ...errors]) failures.push(`${label}: ${p}`);
       checked++;
       await context.close();

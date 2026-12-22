@@ -83,7 +83,11 @@ top of a view:
 
 <img src="docs/images/delivery-badge.png?v=0.2.1-beta" alt="Delivery badge" width="240">
 
-Options: `show_announcement`, `show_order_summary`, `show_express_chip`, `show_refresh`,
+Tap the item count to unfold what is in the order, with pictures and prices (HA-RohlikCZ 1.4+):
+
+<img src="docs/images/delivery-card-items.png?v=0.2.1-beta" alt="Next Delivery card with the order's items unfolded" width="360">
+
+Options: `show_announcement`, `show_order_summary`, `show_order_items`, `show_express_chip`, `show_refresh`,
 `show_slots`, `show_shop_link`, `show_tracking`, `show_countdown`, `compact`, `tap_action`. Full reference in
 [docs/cards/delivery-card.md](docs/cards/delivery-card.md).
 

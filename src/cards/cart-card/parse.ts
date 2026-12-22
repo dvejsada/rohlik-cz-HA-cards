@@ -4,6 +4,7 @@
  */
 
 import { currencyFromUnit } from "../../core/shop";
+import { imageUrl } from "../../core/thumb";
 
 /** Shape of one `todo/item/list` websocket item, as emitted by HA-RohlikCZ. */
 export interface TodoItemInput {
@@ -25,6 +26,8 @@ export interface CartLine {
   productId?: number;
   /** ISO currency of `price`, when the summary names one. */
   currency?: string;
+  /** Product picture URL (HA-RohlikCZ 1.4+). */
+  image?: string;
 }
 
 // Matches "<name> (<qty>) - <price> <currency>". HA-RohlikCZ < 1.1 always
@@ -54,10 +57,11 @@ export function parseTodoItem(item: TodoItemInput): CartLine | null {
   const line: CartLine = { uid: item.uid, name, quantity, price };
   const currency = currencyFromUnit(rawCurrency);
   if (currency) line.currency = currency;
-  const { category, brand, productId } = parseDescription(item.description);
+  const { category, brand, productId, image } = parseDescription(item.description);
   if (category !== undefined) line.category = category;
   if (brand !== undefined) line.brand = brand;
   if (productId !== undefined) line.productId = productId;
+  if (image !== undefined) line.image = image;
   return line;
 }
 
@@ -65,10 +69,12 @@ interface ParsedDescription {
   category?: string;
   brand?: string;
   productId?: number;
+  image?: string;
 }
 
 /**
- * Parses the `"Category: X\nBrand: Y\nProduct ID: 123"` description block.
+ * Parses the `"Category: X\nBrand: Y\nProduct ID: 123\nImage: https://…"`
+ * description block (the `Image` line only when the shop has a picture, 1.4+).
  * Every line is optional and order-independent; unknown lines are ignored.
  */
 function parseDescription(description: string | null | undefined): ParsedDescription {
@@ -91,9 +97,17 @@ function parseDescription(description: string | null | undefined): ParsedDescrip
     else if (key === "productid") {
       const id = parseInt(value, 10);
       if (Number.isFinite(id)) result.productId = id;
-    }
+    } else if (key === "image") result.image = imageUrl(value) ?? undefined;
   }
   return result;
+}
+
+/**
+ * Whether any of the rows has a usable picture. Without one (an integration
+ * before 1.4, or a shop that sends none) the list has no picture column at all.
+ */
+export function hasPictures(rows: readonly { image?: unknown }[]): boolean {
+  return rows.some((row) => imageUrl(row.image) !== null);
 }
 
 /** Result of parsing free-form quick-add text. */

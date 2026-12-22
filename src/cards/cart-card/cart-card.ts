@@ -8,12 +8,14 @@ import type { HomeAssistant, LovelaceGridOptions } from "../../core/types";
 import { registerCard, suggestForKeys } from "../../core/register";
 import { getConfigEntryId, callRohlik } from "../../core/actions";
 import { sharedStyles } from "../../core/styles";
+import { imageUrl, renderThumb, thumbStyles } from "../../core/thumb";
 import { cartStyles } from "./styles";
 import { strings } from "./strings";
 import {
   parseTodoItem,
   parseQuickAdd,
   groupByCategory,
+  hasPictures,
   resolveCheckoutUrl,
   moveHighlight,
   type CartLine,
@@ -26,6 +28,8 @@ export interface CartCardConfig extends RohlikCardConfig {
   show_search?: boolean;
   group_by_category?: boolean;
   show_brand?: boolean;
+  /** Product pictures in the cart and the search results; default true. */
+  show_images?: boolean;
   max_items?: number;
   /** Max height of the item list in px before it scrolls; 0 = unlimited. */
   list_max_height?: number;
@@ -41,6 +45,8 @@ interface SearchResult {
   price: string;
   brand?: string;
   amount?: string;
+  /** Picture URL or null (HA-RohlikCZ 1.4+). */
+  image?: string | null;
 }
 
 interface SearchProductResponse {
@@ -67,7 +73,7 @@ const SEARCH_MIN_CHARS = 2;
  */
 @customElement("rohlik-cart-card")
 export class RohlikCartCard extends RohlikBaseCard<CartCardConfig> {
-  static styles = [sharedStyles, cartStyles];
+  static styles = [sharedStyles, thumbStyles, cartStyles];
 
   protected readonly strings = strings;
 
@@ -765,16 +771,22 @@ export class RohlikCartCard extends RohlikBaseCard<CartCardConfig> {
           width: `${this.popoverRect.width}px`,
         }
       : { display: "none" };
+    const pictures = this.showPictures(this.searchResults);
 
     return html`
-      <div id="cart-search-listbox" class="search-popover" role="listbox" style=${styleMap(style)}>
+      <div
+        id="cart-search-listbox"
+        class=${classMap({ "search-popover": true, pictures })}
+        role="listbox"
+        style=${styleMap(style)}
+      >
         ${this.searchError
           ? html`<div class="popover-error">${this.searchError}</div>`
           : this.searchResults.length
             ? repeat(
                 this.searchResults,
                 (result) => result.id,
-                (result, index) => this.renderSearchResult(result, index),
+                (result, index) => this.renderSearchResult(result, index, pictures),
               )
             : this.searchAttempted && !this.searching
               ? html`<div class="popover-empty">${this.t("no_results")}</div>`
@@ -791,7 +803,12 @@ export class RohlikCartCard extends RohlikBaseCard<CartCardConfig> {
     return html`<div class="spinner"></div>`;
   }
 
-  private renderSearchResult(result: SearchResult, index: number): TemplateResult {
+  /** Picture column wanted, and at least one of the rows has a picture to put in it. */
+  private showPictures(rows: readonly { image?: unknown }[]): boolean {
+    return this.config.show_images !== false && hasPictures(rows);
+  }
+
+  private renderSearchResult(result: SearchResult, index: number, pictures: boolean): TemplateResult {
     const secondary = [result.brand, result.amount].filter(Boolean).join(" · ");
     const highlighted = index === this.highlightedIndex;
     return html`
@@ -802,6 +819,7 @@ export class RohlikCartCard extends RohlikBaseCard<CartCardConfig> {
         aria-selected=${highlighted ? "true" : "false"}
         @pointerenter=${() => (this.highlightedIndex = index)}
       >
+        ${pictures ? renderThumb(imageUrl(result.image)) : nothing}
         <div class="cell">
           <div class="name">${result.name}</div>
           ${secondary ? html`<div class="secondary">${secondary}</div>` : nothing}
@@ -824,9 +842,11 @@ export class RohlikCartCard extends RohlikBaseCard<CartCardConfig> {
     const showToggle = this.lines.length > limit;
     const maxHeight = this.listMaxHeight();
     const listStyle = maxHeight > 0 ? { maxHeight: `${maxHeight}px` } : {};
+    // Judged over the whole cart, so "Show all" doesn't shift the visible rows.
+    const pictures = this.showPictures(this.lines);
 
     return html`
-      <div class="lines" style=${styleMap(listStyle)}>
+      <div class=${classMap({ lines: true, pictures })} style=${styleMap(listStyle)}>
         ${grouped
           ? repeat(
               groupByCategory(visibleLines),
@@ -836,14 +856,14 @@ export class RohlikCartCard extends RohlikBaseCard<CartCardConfig> {
                 ${repeat(
                   group.lines,
                   (line) => line.uid,
-                  (line) => this.renderLine(line, showBrand),
+                  (line) => this.renderLine(line, showBrand, pictures),
                 )}
               `,
             )
           : repeat(
               visibleLines,
               (line) => line.uid,
-              (line) => this.renderLine(line, showBrand),
+              (line) => this.renderLine(line, showBrand, pictures),
             )}
       </div>
       ${showToggle
@@ -858,7 +878,7 @@ export class RohlikCartCard extends RohlikBaseCard<CartCardConfig> {
     `;
   }
 
-  private renderLine(line: CartLine, showBrand: boolean): TemplateResult {
+  private renderLine(line: CartLine, showBrand: boolean, pictures: boolean): TemplateResult {
     const pending = this.pendingUids.has(line.uid);
     const secondary = [line.category, showBrand ? line.brand : undefined]
       .filter((value): value is string => Boolean(value))
@@ -866,6 +886,7 @@ export class RohlikCartCard extends RohlikBaseCard<CartCardConfig> {
 
     return html`
       <div class=${classMap({ row: true, "cart-line": true, pending })}>
+        ${pictures ? renderThumb(line.image) : nothing}
         <div class="cell">
           <div class="name">${line.name}</div>
           ${secondary ? html`<div class="secondary">${secondary}</div>` : nothing}

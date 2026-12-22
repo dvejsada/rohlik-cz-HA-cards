@@ -15,6 +15,7 @@ the cart.
 | `show_search`         | boolean | `true`  | Show the product search box. |
 | `group_by_category`   | boolean | `false` | Group cart lines under small uppercase category headers. |
 | `show_brand`          | boolean | `true`  | Show the brand in each line's secondary text. |
+| `show_images`         | boolean | `true`  | Show product pictures in the cart lines and the search results (HA-RohlikCZ 1.4+). Without any picture to show, the rows look the same as with `false`. |
 | `max_items`           | number  | automatic | Lines to show before collapsing the rest behind "Show all N". Unset: every line on desktop (the list scrolls within `list_max_height`), 8 on touch devices (unless `list_max_height` is `0`). `0` shows every line everywhere. |
 | `list_max_height`     | number  | `360`   | Maximum height of the item list in px on pointer-fine (desktop) devices; beyond that the list scrolls inside the card. Ignored on touch devices, where the list can't scroll inside (it would swallow the swipe meant for the dashboard) and `max_items` keeps a long cart short instead. `0` = unlimited everywhere. |
 | `min_order`           | number  | shop minimum | Minimum order value in your account's currency. The card shows an "Above/Below minimum" chip and how much is missing; remaining Xtra no-limit orders count as above the minimum. Unset uses the shop's own minimum (`Minimum Order Price` on `cart_price`, HA-RohlikCZ 1.3+); `0` disables the check. |
@@ -29,6 +30,7 @@ device: 0123456789abcdef0123456789abcdef
 show_search: true
 group_by_category: false
 show_brand: true
+show_images: true
 max_items: 8
 list_max_height: 360
 min_order: 500
@@ -108,6 +110,11 @@ checkout_url: https://www.rohlik.cz/kosik
   "Show all (N)" / "Show less" ghost button. With `group_by_category: true`,
   the *currently visible* lines are grouped under category headers, sorted
   alphabetically with uncategorised lines in a final group.
+- **Pictures** (`show_images`): HA-RohlikCZ 1.4+ adds an `Image: <url>` line
+  to each to-do item's description and an `image` to each search result. When
+  no line of the cart has a picture, there is no picture column; when only
+  some lack one, those show an empty tile so the names stay aligned. The
+  search results are judged on their own in the same way.
 - **Empty cart**: shows a "Cart is empty" caption; if the `last_order`
   sensor has an `Items` attribute, an extra hint line reads "Your last
   order had N items" — the search box (if enabled) stays visible so you can
@@ -123,7 +130,9 @@ checkout_url: https://www.rohlik.cz/kosik
   (max-width: 420px)`), so it adapts to its own column width rather than the
   viewport. Below 420px: the header wraps so the status chip drops under the
   title; each cart line stacks into two rows (name on
-  the first, the stepper/price/remove group right-aligned on the second);
+  the first, beside the picture; the stepper/price/remove group
+  right-aligned on the second); search results with pictures show the price
+  under the name;
   the total's font size shrinks; and the footer buttons go full-width,
   stacked. At any width, long product names wrap onto at most two lines
   instead of being cut off mid-word, and nothing overflows horizontally.

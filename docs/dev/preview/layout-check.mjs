@@ -150,6 +150,13 @@ function inspect({ touch }) {
     if (compactChip && getComputedStyle(compactChip).display !== "none" && compactChip.clientWidth < 40) {
       problems.push(`${tag}: compact chip squeezed to ${compactChip.clientWidth}px`);
     }
+    // A slot tile must show its whole time, also in a narrow section of a
+    // wide screen (the viewport must not decide the tile layout).
+    for (const time of haCard.querySelectorAll(".slots-grid .tile-time")) {
+      if (time.scrollWidth > time.clientWidth + 1) {
+        problems.push(`${tag}: slot time "${time.textContent.trim()}" cut off (${time.clientWidth}px of ${time.scrollWidth}px)`);
+      }
+    }
     if (haCard.scrollWidth > haCard.clientWidth + 1) {
       problems.push(`${tag}: content wider than the card (${haCard.scrollWidth}px in ${haCard.clientWidth}px)`);
     }

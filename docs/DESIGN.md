@@ -236,8 +236,10 @@ add button (qty 1) → `add_to_cart`; Enter on the box with no result selected �
 with `"<qty> <name>"` parsing (leading integer = qty).
 Item rows parsed from todo items: name, category · brand, stepper (− qty +), line price, remove ×.
 Stepper: − to 0 or × → `todo.remove_item`; other changes → remove then `add_to_cart(product_id, newQty)`,
-optimistic. A failed remove reverts with an inline error; a failed re-add shows the product as lost
-with a "put back" button until it is in the cart again or dismissed.
+optimistic. The stepper counts from the shop's live cart (`get_cart_content`), because the to-do list
+can be 10 minutes old. After any failure the live cart decides: change there = done, nothing changed =
+inline error, product gone = shown as lost with a "put back" button until it is in the cart again or
+dismissed. Shared by the cards in `cart-card/change.ts`.
 `max_items` (unset: all on desktop, 8 on touch) collapses the rest behind "Show all N". `group_by_category` (false).
 Empty state: search box + "Your last order had N items" from `last_order.Items`.
 Grid: 12 cols, content-sized (min 6).

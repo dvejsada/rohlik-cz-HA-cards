@@ -29,8 +29,9 @@ max_items: 12
 
 - **+** calls `rohlikcz.add_to_cart` with quantity 1. The row shows the new count at once
   ("2× in cart") and a short confirmation appears under the list for 4 seconds. Nothing is
-  ever ordered; ordering stays in the shop's app. If the add fails, the card says so and the
-  row goes back to what is really in the cart.
+  ever ordered; ordering stays in the shop's app. If the add fails, the card checks the
+  shop's cart: when the product got there after all it counts as added, otherwise the card
+  says so and the row shows what is really in the cart.
 - The quantities come from the cart (`todo` entity of the same device) and refresh whenever
   the number of lines or the cart total changes.
 - The reload button calls `rohlikcz.get_favourites`; otherwise the integration refreshes the

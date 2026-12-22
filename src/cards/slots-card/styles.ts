@@ -105,14 +105,10 @@ export const slotsCardStyles = css`
     grid-template-columns: 1fr;
   }
 
-  /* "auto": side by side once the card has room, one per row below that. */
+  /* "auto": side by side once the card has room, one per row below that.
+     Card width only: a viewport query here would also hit narrow cards on a
+     wide screen and squeeze three list rows next to each other. */
   @container rohlik-slots (min-width: 480px) {
-    .slots-grid.auto {
-      grid-template-columns: repeat(var(--rohlik-slot-count, 3), 1fr);
-    }
-  }
-
-  @media (min-width: 480px) {
     .slots-grid.auto {
       grid-template-columns: repeat(var(--rohlik-slot-count, 3), 1fr);
     }
@@ -120,12 +116,6 @@ export const slotsCardStyles = css`
 
   /* Explicit "row" still collapses to one column at very narrow widths. */
   @container rohlik-slots (max-width: 359px) {
-    .slots-grid:not(.column):not(.auto) {
-      grid-template-columns: 1fr;
-    }
-  }
-
-  @media (max-width: 359px) {
     .slots-grid:not(.column):not(.auto) {
       grid-template-columns: 1fr;
     }
@@ -223,9 +213,13 @@ export const slotsCardStyles = css`
     opacity: 0.6;
   }
 
-  /* Three tiles in a ~500 px section: a smaller time keeps "Morgen 10:00" and
-     "Tomorrow 10:00" whole. */
+  /* Three tiles in a ~500 px section: a smaller time and less padding keep
+     "Morgen 10:00", "Tomorrow 10:00" and the price whole. */
   @container rohlik-slots (min-width: 480px) and (max-width: 575px) {
+    .slots-grid:not(.column) .tile {
+      padding-inline: 8px;
+    }
+
     .tile-time {
       font-size: 0.95rem;
     }
@@ -251,20 +245,6 @@ export const slotsCardStyles = css`
    * middle, the capacity bar spanning the full width underneath.
    */
   @container rohlik-slots (max-width: 479px) {
-    .slots-grid.auto .tile {
-      grid-template-columns: auto 1fr;
-      grid-template-rows: auto auto auto auto;
-      grid-template-areas: "head time" "head meta" "bar bar" "msg msg";
-      align-items: center;
-      min-height: 0;
-    }
-
-    .slots-grid.auto .tile-head {
-      align-self: center;
-    }
-  }
-
-  @media (max-width: 479px) {
     .slots-grid.auto .tile {
       grid-template-columns: auto 1fr;
       grid-template-rows: auto auto auto auto;

@@ -79,6 +79,9 @@ Decisions already taken (do not re-open):
   to the shop). The slots card fetches it once per `revision`.
 - **`favourites`** sensor (disabled by default): state = count, attributes `products`:
   `[{ id, name, amount, price, currency, in_stock, on_sale, image }]` and `updated`.
+- **`is_ordered`** gains `items`: the lines of the same order as `order_data`, `[{ id, name, quantity,
+  price, textual_amount, image }]` with `price` for the whole line. Empty until the integration has
+  fetched them. The delivery card reads them through `cards/delivery-card/items.ts`.
 - **Cart actions** re-read the cart before they return, and `add_to_cart` /
   `search_and_add_to_cart` **fail** when the shop doesn't confirm the add (they used to report
   success). A quantity change leaves the to-do state (the number of lines) as it was; only
@@ -110,7 +113,7 @@ name, so entity IDs look like `sensor.dan_vejsada_cart_total` — never rely on 
 
 | translation_key        | meaning | attributes |
 |------------------------|---------|------------|
-| `is_ordered`           | an upcoming order exists | `order_data`: raw order dict of the earliest upcoming order: `id`, `orderTime`, `itemsCount`, `priceComposition.total.amount`, `deliverySlot.since`, `deliverySlot.till`, `status` (may be absent) |
+| `is_ordered`           | an upcoming order exists | `order_data`: raw order dict of the earliest upcoming order: `id`, `orderTime`, `itemsCount`, `priceComposition.total.amount`, `deliverySlot.since`, `deliverySlot.till`, `status` (may be absent); `items` (1.4+): that order's lines, see above |
 | `is_reserved`          | a timeslot is reserved | raw `reservationDetail` dict from the API (keys vary; show generically, e.g. look for `since`/`till`/`expiresAt`-like ISO strings) |
 | `is_express_available` | express slot has capacity > 0 | none |
 | `is_premium`           | Xtra membership active | `type`, `payment_type`, `expiration_date`, `remaining_days`, `start_date`, `end_date`, `remaining_orders_without_limit`, `remaining_free_express` |
@@ -150,7 +153,8 @@ Attribute names with spaces and capitals are exactly as the integration emits th
 
 - `summary` = `"<name> (<quantity>) - <price> <currency>"` (price is the line price, `float` printed by Python, e.g. `39.8`; currency is the ISO code since 1.1, `Kč` before).
 - `uid` = `cart_item_id` (string).
-- `description` = `"Category: <category>\nBrand: <brand>\nProduct ID: <id>"`.
+- `description` = `"Category: <category>\nBrand: <brand>\nProduct ID: <id>"`, since 1.4 followed by
+  `"\nImage: <url>"` when the shop has a picture.
 - Create (`todo/item/add` or `todo.add_item` service, `item: "<qty> <name>"`) searches and adds the first match.
 - Delete via `todo.remove_item` service with `item: <uid>` (or `todo/item/delete` ws).
 - No update support: a quantity change = remove + `rohlikcz.add_to_cart`.
@@ -170,7 +174,7 @@ returns `{ context, response }`.
 
 | action | data | response |
 |--------|------|----------|
-| `rohlikcz.search_product` | `product_name`, `limit?`, `favourite?` | `{ search_results: [{ id: number, name, price: "29.90 Kč", brand, amount: "500 g" }] }` |
+| `rohlikcz.search_product` | `product_name`, `limit?`, `favourite?` | `{ search_results: [{ id: number, name, price: "29.90 Kč", brand, amount: "500 g", image }] }` (`image`: URL or null, 1.4) |
 | `rohlikcz.add_to_cart` | `product_id`, `quantity` | `{ added_products: ... }` |
 | `rohlikcz.search_and_add_to_cart` | `product_name`, `quantity`, `favourite?` | `{ success, message, added_to_cart: [...] }` |
 | `rohlikcz.get_cart_content` | | `{ total_price, total_items, can_make_order, products: [{ id, cart_item_id, name, quantity, price, category_name, brand }] }` |
@@ -180,7 +184,7 @@ returns `{ context, response }`.
 | `rohlikcz.refresh_slots` | | none (cheap, pollable) |
 | `rohlikcz.update_delivery_times` | | none (cheap, pollable) |
 
-Known gaps: no product images anywhere; no order item list; no quantity update.
+Known gaps: no item list of delivered orders; no quantity update.
 
 ## HA frontend APIs used
 
@@ -214,7 +218,11 @@ States, evaluated in this order:
    if `is_reserved`, "Express available" if `is_express_available`.
 
 Options: `device` (req), `name?`, `show_announcement` (true), `show_order_summary` (true),
-`show_express_chip` (true), `show_refresh` (true), `compact` (false), `tap_action?`.
+`show_order_items` (true), `show_express_chip` (true), `show_refresh` (true), `compact` (false), `tap_action?`.
+Order contents: with `is_ordered.items` the summary row is a button (`aria-expanded`) that unfolds the
+lines, folded by default, per card instance, folded again when `order_data.id` changes; over 12
+lines the first 10 and a "Show all" button instead of a nested scroller. In "delivered" only while the tracked order id equals
+the listed one. Not in `compact`.
 Refresh button calls `update_delivery_times` (arriving/ordered) or `refresh_slots` (none).
 Tap on the card opens more-info for `is_ordered`.
 Grid: full 12 cols, content-sized (min 6 cols); compact 6×2.
@@ -232,12 +240,14 @@ Search box (if `show_search`): debounce 400 ms, min 2 chars, calls `search_produ
 `favourite` from a heart toggle; results list rows with name / brand · amount / price and an
 add button (qty 1) → `add_to_cart`; Enter on the box with no result selected → `search_and_add_to_cart`
 with `"<qty> <name>"` parsing (leading integer = qty).
-Item rows parsed from todo items: name, category · brand, stepper (− qty +), line price, remove ×.
+Item rows parsed from todo items: picture, name, category · brand, stepper (− qty +), line price, remove ×.
 Stepper: − to 0 or × → `todo.remove_item`; other changes → remove then `add_to_cart(product_id, newQty)`,
 optimistic. The stepper counts from the shop's live cart (`get_cart_content`), because the to-do list
 can be 10 minutes old. After any failure the live cart decides: change there = done, nothing changed =
 inline error, product gone = shown as lost with a "put back" button until it is in the cart again or
 dismissed. Shared by the cards in `cart-card/change.ts`.
+`show_images` (true): product pictures in the cart and the search results; no picture column when none
+of the rows has one, an empty tile when only some lack it.
 `max_items` (unset: all on desktop, 8 on touch) collapses the rest behind "Show all N". `group_by_category` (false).
 Empty state: search box + "Your last order had N items" from `last_order.Items`.
 Grid: 12 cols, content-sized (min 6).

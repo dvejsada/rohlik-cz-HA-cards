@@ -9,7 +9,7 @@ import { registerCard, suggestForKeys } from "../../core/register";
 import { sharedStyles } from "../../core/styles";
 import { renderThumb, thumbStyles } from "../../core/thumb";
 import { getConfigEntryId, callRohlik } from "../../core/actions";
-import { addPieces, readCart } from "../cart-card/change";
+import { addPieces, readCart, withProduct } from "../cart-card/change";
 import type { CartLine } from "../cart-card/parse";
 import {
   cartQuantities,
@@ -143,10 +143,7 @@ export class RohlikFavouritesCard extends RohlikBaseCard<FavouritesCardConfig> {
     const { added, lines } = await addPieces(access, product.id, 1, before);
     if (added) this.showToast(this.t("added", { name: product.name }));
     else this.error = this.t("add_error");
-    if (lines) {
-      this.loadSeq++; // an older read must not replace these
-      this.cartLines = lines;
-    }
+    if (lines) this.cartLines = withProduct(this.cartLines, lines, product.id);
     const expected = new Map(this.optimistic);
     expected.delete(product.id);
     this.optimistic = expected;

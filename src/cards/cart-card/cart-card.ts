@@ -11,13 +11,23 @@ import { sharedStyles } from "../../core/styles";
 import { cartStyles } from "./styles";
 import { strings } from "./strings";
 import {
-  parseTodoItem,
+  addPieces,
+  lineOf,
+  piecesOf,
+  readCart,
+  readLiveCart,
+  setLineQuantity,
+  type CartAccess,
+} from "./change";
+import {
   parseQuickAdd,
   groupByCategory,
   resolveCheckoutUrl,
   moveHighlight,
+  stillLost,
+  withLost,
   type CartLine,
-  type TodoItemInput,
+  type LostLine,
 } from "./parse";
 import "./editor";
 
@@ -73,7 +83,12 @@ export class RohlikCartCard extends RohlikBaseCard<CartCardConfig> {
 
   @state() private lines: CartLine[] = [];
   @state() private loading = false;
+  /** Why the last action failed; stays until dismissed or the next action. */
   @state() private error: string | null = null;
+  /** Set while the cart contents can't be read; owned by `loadItems`. */
+  @state() private loadError: string | null = null;
+  /** Products a failed quantity change left out of the cart. */
+  @state() private lostLines: LostLine[] = [];
   @state() private expanded = false;
 
   @state() private searchQuery = "";
@@ -101,6 +116,9 @@ export class RohlikCartCard extends RohlikBaseCard<CartCardConfig> {
 
   /** True when a hass update asked for a reload while an edit was in flight; served once the edit ends. */
   private reloadDeferred = false;
+
+  /** True when edits overlapped: what the last one read may predate another one's change. */
+  private editsOverlapped = false;
 
   /** Optimistic cart total / distinct-item count shown while an edit is in flight. */
   @state() private totalOverride: number | null = null;
@@ -297,19 +315,43 @@ export class RohlikCartCard extends RohlikBaseCard<CartCardConfig> {
     return typeof attr === "number" ? attr : this.lines.length;
   }
 
-  /** Ends an in-flight edit: clears the optimistic overrides and serves a deferred reload. */
-  private finishEdit(uid: string): void {
+  /**
+   * Ends an in-flight edit: clears the optimistic overrides and shows `lines`,
+   * the cart as read after the edit, or serves a deferred reload.
+   */
+  private finishEdit(uid: string, lines: CartLine[] | null = null): void {
     const next = new Set(this.pendingUids);
     next.delete(uid);
     this.pendingUids = next;
     if (next.size === 0) {
       this.totalOverride = null;
       this.itemsOverride = null;
-      if (this.reloadDeferred) {
-        this.reloadDeferred = false;
-        void this.loadItems();
-      }
     }
+    this.showCart(lines);
+  }
+
+  /** Shows a cart read after a change, unless other edits still hold their optimistic state. */
+  private showCart(lines: CartLine[] | null): void {
+    if (this.pendingUids.size > 0) {
+      this.editsOverlapped = true;
+      if (lines) this.reloadDeferred = true;
+      return;
+    }
+    if (lines && !this.editsOverlapped) {
+      this.loadSeq++; // an older read must not replace these
+      this.loading = false;
+      this.applyLines(lines);
+    } else if (lines || this.reloadDeferred) {
+      void this.loadItems();
+    }
+    this.reloadDeferred = false;
+    this.editsOverlapped = false;
+  }
+
+  private applyLines(lines: CartLine[]): void {
+    this.lines = lines;
+    this.loadError = null;
+    this.lostLines = stillLost(this.lostLines, lines);
   }
 
   /**
@@ -359,24 +401,26 @@ export class RohlikCartCard extends RohlikBaseCard<CartCardConfig> {
     return this.configEntryId;
   }
 
+  /** Throws when the account can't be found, before anything is changed. */
+  private async cartAccess(): Promise<CartAccess> {
+    const entityId = this.entityId("shopping_cart");
+    const configEntryId = await this.ensureConfigEntryId();
+    if (!entityId || !configEntryId) throw new Error("no config_entry_id for shopping_cart device");
+    return { hass: this.hass, configEntryId, entityId };
+  }
+
   private async loadItems(): Promise<void> {
     const entityId = this.entityId("shopping_cart");
     if (!entityId) return;
     const seq = ++this.loadSeq;
     this.loading = true;
-    this.error = null;
     try {
-      const result = await this.hass.callWS<{ items: TodoItemInput[] }>({
-        type: "todo/item/list",
-        entity_id: entityId,
-      });
+      const lines = await readCart(this.hass, entityId);
       if (seq !== this.loadSeq) return;
-      this.lines = (result.items ?? [])
-        .map((item) => parseTodoItem(item))
-        .filter((line): line is CartLine => line !== null);
+      this.applyLines(lines);
     } catch {
       if (seq !== this.loadSeq) return;
-      this.error = this.t("load_error");
+      this.loadError = this.t("load_error");
     } finally {
       if (seq === this.loadSeq) this.loading = false;
     }
@@ -403,48 +447,99 @@ export class RohlikCartCard extends RohlikBaseCard<CartCardConfig> {
     }
   }
 
-  private async changeQuantity(line: CartLine, newQuantity: number): Promise<void> {
+  /** Shows a line's expected quantity, price and the cart total while its edit is in flight. */
+  private previewLine(line: CartLine, quantity: number): void {
+    const shown = this.lines.find((l) => l.uid === line.uid);
+    if (!shown) return;
+    const unitPrice = line.quantity > 0 ? line.price / line.quantity : 0;
+    const price = Math.round(unitPrice * quantity * 100) / 100;
+    this.totalOverride = Math.max(0, (this.totalOverride ?? this.sensorTotal()) + (price - shown.price));
+    if (quantity <= 0) this.itemsOverride = Math.max(0, (this.itemsOverride ?? this.sensorItems()) - 1);
+    this.lines =
+      quantity > 0
+        ? this.lines.map((l) => (l === shown ? { ...l, quantity, price } : l))
+        : this.lines.filter((l) => l !== shown);
+  }
+
+  /** The stepper: `delta` pieces more or less than the shop has in the cart right now. */
+  private async changeQuantity(line: CartLine, delta: number): Promise<void> {
+    const { productId } = line;
     if (this.pendingUids.has(line.uid)) return;
-    if (newQuantity <= 0) {
-      await this.removeItem(line.uid);
+    if (productId === undefined) {
+      if (line.quantity + delta <= 0) await this.removeItem(line.uid);
       return;
     }
 
-    const entityId = this.entityId("shopping_cart");
-    if (!entityId || line.productId === undefined) return;
-
-    const previousLines = this.lines;
-    const unitPrice = line.quantity > 0 ? line.price / line.quantity : 0;
-    const newPrice = Math.round(unitPrice * newQuantity * 100) / 100;
     this.pendingUids = new Set(this.pendingUids).add(line.uid);
-    this.lines = this.lines.map((l) =>
-      l.uid === line.uid ? { ...l, quantity: newQuantity, price: newPrice } : l,
-    );
-    this.totalOverride = Math.max(0, (this.totalOverride ?? this.sensorTotal()) + (newPrice - line.price));
     this.error = null;
+    // The last piece stays visible until the shop confirms that it is the last.
+    if (line.quantity + delta > 0) this.previewLine(line, line.quantity + delta);
 
+    let lines: CartLine[] | null = null;
     try {
-      await this.hass.callService(
-        "todo",
-        "remove_item",
-        { item: line.uid },
-        { entity_id: entityId },
-      );
-      const configEntryId = await this.ensureConfigEntryId();
-      if (!configEntryId) throw new Error("no config_entry_id for shopping_cart device");
-      await callRohlik(this.hass, configEntryId, "add_to_cart", {
-        product_id: line.productId,
-        quantity: newQuantity,
-      });
+      const access = await this.cartAccess();
+      // The line may hold more than the card shows (changed in the shop's app
+      // since the last refresh), and deleting it deletes all of that.
+      lines = await readLiveCart(access);
+      const current = lineOf(lines, productId);
+      if (current) {
+        const quantity = Math.max(0, current.quantity + delta);
+        this.previewLine(line, quantity);
+        const result = await setLineQuantity(access, current, quantity);
+        lines = result.lines;
+        if (result.outcome === "lost") {
+          this.lines = this.lines.filter((l) => l.uid !== line.uid);
+          this.lostLines = withLost(this.lostLines, {
+            productId,
+            name: line.name,
+            quantity: current.quantity,
+          });
+        } else if (result.outcome === "failed") {
+          this.error = this.t("action_error");
+        }
+      } else if (line.quantity + delta > 0) {
+        // Taken out of the cart elsewhere: show that rather than guess.
+        this.error = this.t("changed_elsewhere", { name: line.name });
+      }
     } catch {
-      this.lines = previousLines;
       this.error = this.t("action_error");
-    } finally {
-      // The remove succeeded but the re-add may not have: always reload at
-      // the end so the card shows the cart as it really is.
-      this.reloadDeferred = true;
-      this.finishEdit(line.uid);
     }
+    // Without a fresh read, undo the preview and take what the entity has.
+    if (!lines) {
+      if (this.error) {
+        this.lines = this.lines.some((l) => l.uid === line.uid)
+          ? this.lines.map((l) => (l.uid === line.uid ? line : l))
+          : [...this.lines, line];
+      }
+      this.reloadDeferred = true;
+    }
+    this.finishEdit(line.uid, lines);
+  }
+
+  /** Adds a lost product again; it stays listed until the cart really has it. */
+  private async putBack(line: LostLine): Promise<void> {
+    if (this.addingName !== null) return;
+    this.addingName = line.name;
+    this.error = null;
+    try {
+      const access = await this.cartAccess();
+      // It may be back already: added in the shop's app, or by a request that
+      // only seemed to fail. Adding it again would order too many.
+      let lines: CartLine[] | null = await readLiveCart(access);
+      let back = piecesOf(lines, line.productId) > 0;
+      if (!back) ({ added: back, lines } = await addPieces(access, line.productId, line.quantity, 0));
+      if (back) this.dismissLost(line);
+      else this.error = this.t("search_add_error");
+      this.showCart(lines);
+    } catch {
+      this.error = this.t("search_add_error");
+    } finally {
+      this.addingName = null;
+    }
+  }
+
+  private dismissLost(line: LostLine): void {
+    this.lostLines = this.lostLines.filter((l) => l.productId !== line.productId);
   }
 
   private onSearchInput = (ev: InputEvent): void => {
@@ -573,26 +668,25 @@ export class RohlikCartCard extends RohlikBaseCard<CartCardConfig> {
   }
 
   private async addSearchResult(result: SearchResult): Promise<void> {
+    const entityId = this.entityId("shopping_cart");
     const configEntryId = await this.ensureConfigEntryId();
-    if (!configEntryId) return;
+    if (!entityId || !configEntryId) return;
     const { quantity } = parseQuickAdd(this.searchQuery.trim());
-    // add_to_cart triggers a full integration refresh before it returns, so
+    // add_to_cart re-reads the cart before it returns, so
     // give feedback right away: close the popover, clear the box and show an
     // "Adding…" status line until the cart reloads.
     this.clearSearch();
     this.addingName = result.name ?? "";
     this.error = null;
-    try {
-      await callRohlik(this.hass, configEntryId, "add_to_cart", {
-        product_id: result.id,
-        quantity,
-      });
-      await this.loadItems();
-    } catch {
-      this.error = this.t("search_add_error");
-    } finally {
-      this.addingName = null;
-    }
+    const { added, lines } = await addPieces(
+      { hass: this.hass, configEntryId, entityId },
+      result.id,
+      quantity,
+      piecesOf(this.lines, result.id),
+    );
+    if (!added) this.error = this.t("search_add_error");
+    this.showCart(lines);
+    this.addingName = null;
   }
 
   private toggleFavouriteOnly = (): void => {
@@ -671,7 +765,14 @@ export class RohlikCartCard extends RohlikBaseCard<CartCardConfig> {
               ${this.t("below_minimum_by", { amount: this.money(minOrder - total) })}
             </div>`
           : nothing}
-        ${this.error ? html`<div class="error">${this.error}</div>` : nothing}
+        ${this.loadError ? this.renderError(this.loadError) : nothing}
+        ${this.error
+          ? html`<div class="error" role="alert">
+              <span class="error-text">${this.error}</span>
+              ${this.renderDismiss(() => (this.error = null))}
+            </div>`
+          : nothing}
+        ${this.lostLines.map((line) => this.renderLost(line))}
         ${showSearch ? this.renderSearch() : nothing}
         ${this.addingName !== null
           ? html`<div class="adding">${this.renderSpinner()} ${this.t("adding", { name: this.addingName })}</div>`
@@ -692,6 +793,26 @@ export class RohlikCartCard extends RohlikBaseCard<CartCardConfig> {
           </div>
         </div>
       </ha-card>
+    `;
+  }
+
+  private renderDismiss(onClick: () => void): TemplateResult {
+    return html`
+      <button class="icon-btn" title=${this.t("dismiss")} aria-label=${this.t("dismiss")} @click=${onClick}>
+        <ha-icon icon="mdi:close"></ha-icon>
+      </button>
+    `;
+  }
+
+  private renderLost(line: LostLine): TemplateResult {
+    return html`
+      <div class="error lost" role="alert">
+        <span class="error-text">${this.t("lost_line", { name: line.name })}</span>
+        <button class="btn ghost" ?disabled=${this.addingName !== null} @click=${() => void this.putBack(line)}>
+          ${this.t("put_back", { count: line.quantity })}
+        </button>
+        ${this.renderDismiss(() => this.dismissLost(line))}
+      </div>
     `;
   }
 
@@ -876,7 +997,7 @@ export class RohlikCartCard extends RohlikBaseCard<CartCardConfig> {
               class="step-btn"
               ?disabled=${pending}
               title=${this.t("remove")}
-              @click=${() => void this.changeQuantity(line, line.quantity - 1)}
+              @click=${() => void this.changeQuantity(line, -1)}
             >
               −
             </button>
@@ -884,7 +1005,7 @@ export class RohlikCartCard extends RohlikBaseCard<CartCardConfig> {
             <button
               class="step-btn"
               ?disabled=${pending}
-              @click=${() => void this.changeQuantity(line, line.quantity + 1)}
+              @click=${() => void this.changeQuantity(line, 1)}
             >
               +
             </button>

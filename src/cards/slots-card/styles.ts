@@ -105,14 +105,10 @@ export const slotsCardStyles = css`
     grid-template-columns: 1fr;
   }
 
-  /* "auto": side by side once the card has room, one per row below that. */
+  /* "auto": side by side once the card has room, one per row below that.
+     Card width only: a viewport query here would also hit narrow cards on a
+     wide screen and squeeze three list rows next to each other. */
   @container rohlik-slots (min-width: 480px) {
-    .slots-grid.auto {
-      grid-template-columns: repeat(var(--rohlik-slot-count, 3), 1fr);
-    }
-  }
-
-  @media (min-width: 480px) {
     .slots-grid.auto {
       grid-template-columns: repeat(var(--rohlik-slot-count, 3), 1fr);
     }
@@ -120,12 +116,6 @@ export const slotsCardStyles = css`
 
   /* Explicit "row" still collapses to one column at very narrow widths. */
   @container rohlik-slots (max-width: 359px) {
-    .slots-grid:not(.column):not(.auto) {
-      grid-template-columns: 1fr;
-    }
-  }
-
-  @media (max-width: 359px) {
     .slots-grid:not(.column):not(.auto) {
       grid-template-columns: 1fr;
     }
@@ -223,6 +213,22 @@ export const slotsCardStyles = css`
     opacity: 0.6;
   }
 
+  /* Three tiles in a ~500 px section: a smaller time and less padding keep
+     "Morgen 10:00", "Tomorrow 10:00" and the price whole. */
+  @container rohlik-slots (min-width: 480px) and (max-width: 575px) {
+    .slots-grid:not(.column) .tile {
+      padding-inline: 8px;
+    }
+
+    .tile-time {
+      font-size: 0.95rem;
+    }
+
+    .tile-meta {
+      font-size: 0.72rem;
+    }
+  }
+
   .tile-msg {
     grid-area: msg;
     min-height: 1em;
@@ -252,17 +258,154 @@ export const slotsCardStyles = css`
     }
   }
 
-  @media (max-width: 479px) {
-    .slots-grid.auto .tile {
-      grid-template-columns: auto 1fr;
-      grid-template-rows: auto auto auto auto;
-      grid-template-areas: "head time" "head meta" "bar bar" "msg msg";
-      align-items: center;
-      min-height: 0;
-    }
+  /* ---- All delivery windows (show_windows) ---- */
+  .windows {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    margin-top: 12px;
+  }
 
-    .slots-grid.auto .tile-head {
-      align-self: center;
-    }
+  .day-chips {
+    display: flex;
+    gap: 8px;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .day-chip,
+  .seg {
+    flex: none;
+    min-height: 56px;
+    padding: 6px 16px;
+    border: 2px solid var(--ha-card-border-color, var(--divider-color));
+    border-radius: 8px;
+    background: var(--card-background-color);
+    color: var(--primary-text-color);
+    font: inherit;
+    cursor: pointer;
+    display: inline-flex;
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: center;
+    gap: 2px;
+  }
+
+  .day-chip.on,
+  .seg.on {
+    border-color: var(--accent-color, var(--rohlik-accent));
+    background: color-mix(in srgb, var(--accent-color, var(--rohlik-accent)) 12%, transparent);
+  }
+
+  .day-chip:focus-visible,
+  .seg:focus-visible {
+    outline: 2px solid var(--accent-color, var(--rohlik-accent));
+    outline-offset: 2px;
+  }
+
+  .day-name {
+    font-size: 1rem;
+    font-weight: 500;
+  }
+
+  .day-free {
+    color: var(--secondary-text-color);
+    font-size: 0.8rem;
+  }
+
+  .day-chip.none .day-name {
+    color: var(--secondary-text-color);
+  }
+
+  .segmented {
+    display: flex;
+    gap: 8px;
+  }
+
+  .seg {
+    flex: 1 1 0;
+    flex-direction: row;
+    align-items: center;
+    justify-content: center;
+    min-height: 48px;
+    font-size: 0.95rem;
+  }
+
+  .seg-count {
+    margin-left: 6px;
+    padding: 0 8px;
+    border-radius: 12px;
+    color: var(--secondary-text-color);
+    background: color-mix(in srgb, var(--secondary-text-color) 15%, transparent);
+    font-size: 0.8rem;
+  }
+
+  .window-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+    gap: 8px;
+  }
+
+  .window-grid.quarter {
+    grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
+  }
+
+  .window {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    min-height: 56px;
+    padding: 8px 12px;
+    border: 2px solid var(--ha-card-border-color, var(--divider-color));
+    border-radius: 8px;
+    background: var(--card-background-color);
+    box-sizing: border-box;
+  }
+
+  .window.booked {
+    border-style: dashed;
+    color: var(--state-inactive-color, var(--secondary-text-color));
+  }
+
+  .window-time {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    color: var(--primary-text-color);
+    font-size: 1rem;
+    font-weight: 500;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+
+  .window.booked .window-time {
+    color: var(--state-inactive-color, var(--secondary-text-color));
+    font-weight: 400;
+  }
+
+  .window-time .eco {
+    --mdc-icon-size: 16px;
+    color: var(--success-color, #4caf50);
+  }
+
+  .window-meta {
+    color: var(--secondary-text-color);
+    font-size: 0.8rem;
+  }
+
+  .window .capacity-bar {
+    margin-top: auto;
+  }
+
+  .windows-hint {
+    padding: 8px 4px;
+    color: var(--secondary-text-color);
+    font-size: 0.9rem;
+  }
+
+  .windows-more {
+    padding: 0 4px;
+    color: var(--secondary-text-color);
+    font-size: 0.85rem;
   }
 `;

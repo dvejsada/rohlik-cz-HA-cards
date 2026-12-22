@@ -16,6 +16,9 @@ freed-up express slot while the dashboard tab is open.
 | `show_price`     | boolean                                 | `true`                             | Show the price/"free" part of the meta line on each tile. |
 | `show_location`  | boolean                                 | `true`                             | Show the delivery address line (`first_delivery`'s `delivery_location`) under the header. |
 | `watch_interval` | number (seconds)                        | `15`                               | How often "watch express" polls `refresh_slots` while it's on. Clamped to 10 s minimum. |
+| `show_tiles`     | boolean                                 | `true`                             | Show the express/standard/eco tiles. |
+| `show_windows`   | boolean                                 | `false`                            | Show every delivery window with a day picker and a one-hour / 15-minute switch. Needs HA-RohlikCZ **1.4.0-beta2** or later (without its `delivery_slots` sensor the card says so). The list is fetched with `rohlikcz.get_delivery_slots` whenever the sensor's `revision` changes. |
+| `hide_booked`    | boolean                                 | `false`                            | Leave booked-out windows out of the window list. Otherwise one-hour windows show them with a dashed outline, and the 15-minute view sums them up in one "+N booked out" line. |
 | `layout`         | `auto` \| `row` \| `column`             | `auto`                              | `auto` shows tiles side by side once the card is at least ~480px wide, and one compact row per slot below that. `row` always lays tiles side by side (collapsing to one column only at very narrow widths); `column` always stacks full-size tiles. |
 
 ## YAML example
@@ -35,6 +38,13 @@ layout: auto
 
 ## Behaviour
 
+- **Window list** (`show_windows`): one chip per delivery day with its number of free
+  windows of the selected length; the first day with a free window is selected unless you picked another one
+  before (remembered per device in the browser). If the day has both one-hour and
+  15-minute windows, a switch picks the length. Each window shows its time, the free
+  capacity and a bar (amber below 50 %); booked-out one-hour windows are
+  dashed and grey, booked-out 15-minute ones are only counted below the list (a day can have
+  more than 50 of them). Red is not used here. The list is read-only: booking happens in the shop's app.
 - Every tile has the same anatomy, whether the slot is available or not, so
   the row never looks misaligned: icon + fixed type label ("Express" /
   "Standard" / "Eco" — the integration's per-slot `Title` attribute is not

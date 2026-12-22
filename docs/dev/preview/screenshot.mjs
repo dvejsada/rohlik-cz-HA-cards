@@ -18,7 +18,7 @@ import { fileURLToPath } from "node:url";
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(__dirname, "../../..");
 const IMAGES_DIR = path.join(REPO_ROOT, "docs/images");
-const PORT = 4173;
+const PORT = Number(process.env.PORT ?? 4173);
 
 // The pinned playwright version's bundled Chromium revision isn't the one
 // preinstalled at PLAYWRIGHT_BROWSERS_PATH in this environment — point at
@@ -206,6 +206,26 @@ async function main() {
       );
       allErrors.push(...errors.map((e) => `[arriving/mobile] ${e}`));
       report.push({ state: "arriving/mobile", errors });
+      await context.close();
+    }
+
+    // ---- favourites list and every delivery window ----
+    {
+      const { context, page, errors } = await openPreview(
+        browser,
+        "?lang=cs&theme=light&state=none&windows=1",
+      );
+      // The cart quantities and the window list load after the first render.
+      await page.waitForFunction(
+        () =>
+          !!document.querySelector("rohlik-favourites-card")?.shadowRoot?.querySelector(".in-cart") &&
+          !!document.querySelector("rohlik-slots-card")?.shadowRoot?.querySelector(".window"),
+        { timeout: 10_000 },
+      );
+      allErrors.push(...errors.map((e) => `[favourites/windows] ${e}`));
+      await shootElement(page, "rohlik-favourites-card", "favourites-card.png");
+      await shootElement(page, "rohlik-slots-card", "slots-card-windows.png");
+      report.push({ state: "favourites/windows", errors });
       await context.close();
     }
 

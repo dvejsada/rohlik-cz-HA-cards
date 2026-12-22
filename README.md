@@ -91,7 +91,7 @@ Options: `show_announcement`, `show_order_summary`, `show_express_chip`, `show_r
 
 <img src="docs/images/cart-card.png?v=0.2.1-beta" alt="Shopping Cart card" width="480">
 
-Your live cart as product rows with a quantity stepper and remove button, the total and
+Your live cart as product rows with a picture (HA-RohlikCZ 1.4+), a quantity stepper and remove button, the total and
 item count, and an inline search box: results float over the page, `+` or Enter adds a
 product (type `3 rohlíky` to add three), a heart limits results to favourites. The
 **Order** button opens your shop's cart in a new tab. An "Above/Below minimum" chip
@@ -100,7 +100,7 @@ no-limit orders count as above.
 Long carts scroll inside the card on desktop (`list_max_height`) and show the first 8
 items with "Show all" on phones (`max_items`).
 
-Options: `show_search`, `group_by_category`, `show_brand`, `max_items`, `list_max_height`,
+Options: `show_search`, `group_by_category`, `show_brand`, `show_images`, `max_items`, `list_max_height`,
 `min_order`, `show_order_button`, `checkout_url`. Reference:
 [docs/cards/cart-card.md](docs/cards/cart-card.md).
 

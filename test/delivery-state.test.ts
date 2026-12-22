@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  arrivingHeadline,
   computeDeliveryState,
   findReservedUntil,
   DELIVERED_WINDOW_MS,
@@ -416,6 +417,37 @@ describe("computeDeliveryState — live tracking (HA-RohlikCZ 1.3+)", () => {
     );
     expect(view.state).toBe("ordered");
     expect(view.tracking.phase).toBe("queued");
+  });
+
+  it("is 'arriving' with a courier estimate before the window, even while queued (#19)", () => {
+    const eta = new Date(NOW.getTime() + 27 * 60_000);
+    for (const etaSource of ["tracking", "announcement"] as const) {
+      const view = computeDeliveryState(
+        baseInput({
+          isOrdered: true,
+          since: LATER,
+          till: LATER_END,
+          eta,
+          tracking: tracking({ status: etaSource === "tracking" ? "in_queue" : null, etaSource, minutesLeft: 27 }),
+        }),
+        NOW,
+      );
+      expect(view.state).toBe("arriving");
+      expect(view.progress).toBe(0);
+      expect(view.tracking.phase).toBe(etaSource === "tracking" ? "queued" : null);
+      expect(arrivingHeadline(view, NOW, false)).toEqual({ kind: "eta", at: eta });
+      expect(arrivingHeadline(view, NOW)).toEqual({ kind: "countdown", minutes: 27 });
+    }
+  });
+
+  it("stays 'ordered' for a leftover estimate or one for another day", () => {
+    const at = (eta: Date, etaSource: "tracking" | "last_known") =>
+      computeDeliveryState(
+        baseInput({ isOrdered: true, since: LATER, eta, tracking: tracking({ status: "in_queue", etaSource }) }),
+        NOW,
+      ).state;
+    expect(at(new Date(NOW.getTime() + 27 * 60_000), "last_known")).toBe("ordered");
+    expect(at(new Date(NOW.getTime() + 24 * 3600_000), "tracking")).toBe("ordered");
   });
 
   it("reports 'at_door' when the courier-at-door sensor is on", () => {

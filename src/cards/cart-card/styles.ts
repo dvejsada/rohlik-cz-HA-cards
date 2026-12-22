@@ -72,6 +72,29 @@ export const cartStyles = css`
     padding: 6px 0;
   }
 
+  .error {
+    margin-top: 8px;
+  }
+
+  .error-text {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+
+  /* Narrow card: the text takes a line of its own above the buttons. */
+  .error.lost {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+  }
+
+  .error.lost .error-text {
+    flex-basis: 180px;
+  }
+
+  .error .icon-btn {
+    color: inherit;
+  }
+
   .icon-btn {
     display: inline-flex;
     align-items: center;

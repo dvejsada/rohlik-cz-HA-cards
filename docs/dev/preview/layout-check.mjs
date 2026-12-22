@@ -139,6 +139,13 @@ function inspect({ touch }) {
     if (compactChip && getComputedStyle(compactChip).display !== "none" && compactChip.clientWidth < 40) {
       problems.push(`${tag}: compact chip squeezed to ${compactChip.clientWidth}px`);
     }
+    // A slot tile must show its whole time, also in a narrow section of a
+    // wide screen (the viewport must not decide the tile layout).
+    for (const time of haCard.querySelectorAll(".slots-grid .tile-time")) {
+      if (time.scrollWidth > time.clientWidth + 1) {
+        problems.push(`${tag}: slot time "${time.textContent.trim()}" cut off (${time.clientWidth}px of ${time.scrollWidth}px)`);
+      }
+    }
     if (haCard.scrollWidth > haCard.clientWidth + 1) {
       problems.push(`${tag}: content wider than the card (${haCard.scrollWidth}px in ${haCard.clientWidth}px)`);
     }
@@ -349,6 +356,60 @@ async function main() {
       await page.waitForTimeout(100);
       if (!(await popoverShown())) failures.push(`${label}: results don't come back when the search box scrolls back`);
       for (const e of errors) failures.push(`${label}: ${e}`);
+      checked++;
+      await context.close();
+    }
+    // Arrow keys in the search results: the highlighted row stays in view (Enter
+    // adds it to the cart), also with the mouse resting on the scrolling list.
+    for (const mouse of [false, true]) {
+      const context = await browser.newContext({ viewport: { width: 600, height: 1400 } });
+      const page = await context.newPage();
+      await page.goto(`http://127.0.0.1:${PORT}/docs/dev/preview/index.html?grid=sections&width=340&cart=empty`);
+      await page.waitForFunction(() => window.__PREVIEW_READY__ === true, { timeout: 15000 });
+      await page.evaluate(() => {
+        const card = document.querySelector("rohlik-cart-card");
+        const original = card.hass.callService;
+        const search_results = Array.from({ length: 8 }, (_, i) => ({
+          id: i + 1, name: `Mléko ${i + 1}`, price: "29.90 Kč", brand: "Madeta", amount: "1 l",
+          image: new URL("./thumbs/milch.svg", location.href).href,
+        }));
+        card.hass = {
+          ...card.hass,
+          callService: (domain, service, ...rest) =>
+            service === "search_product"
+              ? Promise.resolve({ context: {}, response: { search_results } })
+              : original.call(card.hass, domain, service, ...rest),
+        };
+      });
+      const card = page.locator("rohlik-cart-card");
+      await card.locator("input").first().fill("mléko");
+      await card.locator(".search-result").nth(7).waitFor({ state: "attached" });
+      if (mouse) {
+        const box = await card.locator(".search-popover").boundingBox();
+        await page.mouse.move(box.x + 60, box.y + box.height - 40);
+      }
+      const label = `search results, arrow keys${mouse ? ", mouse resting on the list" : ""}`;
+      const seen = [];
+      for (const key of [...Array(8).fill("ArrowDown"), ...Array(7).fill("ArrowUp")]) {
+        await card.locator("input").first().press(key);
+        await page.waitForTimeout(60); // the scroll and any event it causes
+        seen.push(await page.evaluate(() => {
+          const root = document.querySelector("rohlik-cart-card").shadowRoot;
+          const list = root.querySelector(".search-popover").getBoundingClientRect();
+          const rows = [...root.querySelectorAll(".search-result")];
+          const index = rows.findIndex((row) => row.classList.contains("highlighted"));
+          const r = rows[index]?.getBoundingClientRect();
+          return `${index + 1}${r && r.top >= list.top - 1 && r.bottom <= list.bottom + 1 ? "" : " hidden"}`;
+        }));
+      }
+      const want = "1,2,3,4,5,6,7,8,7,6,5,4,3,2,1";
+      if (seen.join() !== want) failures.push(`${label}: highlighted ${seen.join()} instead of ${want}`);
+      // The mouse still highlights once it really moves.
+      const second = await card.locator(".search-result").nth(1).boundingBox();
+      await page.mouse.move(second.x + 30, second.y + 12);
+      await page.mouse.move(second.x + 34, second.y + 14);
+      const byMouse = await card.locator(".search-result.highlighted .name").textContent();
+      if (byMouse?.trim() !== "Mléko 2") failures.push(`${label}: moving the mouse highlights "${byMouse}"`);
       checked++;
       await context.close();
     }

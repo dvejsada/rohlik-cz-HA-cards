@@ -59,19 +59,26 @@ checkout_url: https://www.rohlik.cz/kosik
   "update item" action, so `−`/`+` on a line **deletes the todo item and
   re-adds it** via `rohlikcz.add_to_cart` with the new quantity. This means:
   - Pressing `−` at quantity 1 removes the line instead of going to 0.
+  - Home Assistant refreshes the cart only every 10 minutes, so the card first
+    reads the shop's cart (`rohlikcz.get_cart_content`) and counts from the
+    quantity it finds there. If someone raised 2 to 5 in the shop's app, `−`
+    leaves 4. If the product was taken out meanwhile, the card says so and
+    changes nothing; if the shop can't be reached, nothing is changed either.
   - The line's `uid` **changes** after every quantity edit. While the edit
     is in flight the card keeps showing the line, its recomputed price and
     the adjusted cart total, ignores the integration's intermediate
     refreshes (which would otherwise flash the line as removed), and
     reloads the true list once when the edit finishes.
-  - If the remove fails, the card reverts to the pre-edit quantity and shows
-    an inline error.
-  - If the re-add fails (e.g. the product went out of stock), the item is no
-    longer in the cart. The card says so and offers **Put back N×**, which adds
-    the previous quantity again. The message stays until the product is back in
-    the cart or you dismiss it, and never shows if the reload finds the product
-    there after all. HA-RohlikCZ reports a failed add since 1.4.0-beta2; older
-    versions don't, so the line just disappears there.
+  - A request that timed out may still have gone through, so after any failure
+    the card checks the shop's cart before it says anything. If the change is
+    there, it counts as done; if nothing changed, the card shows an inline
+    error and the real quantity.
+  - If the product is out of the cart but should not be (e.g. it went out of
+    stock before the re-add), the card says so and offers **Put back N×**,
+    which adds the previous quantity again unless the product is back already.
+    The message stays until it is in the cart or you dismiss it. HA-RohlikCZ
+    reports a failed add since 1.4.0-beta2; with older versions the card
+    notices only from the cart itself.
   - Both steps disable that row's controls until they resolve, so repeated
     clicks can't race each other.
 - **Search** (`show_search`): typing debounces 400 ms and requires at least
@@ -87,7 +94,7 @@ checkout_url: https://www.rohlik.cz/kosik
   results" instead of staying empty.
   - The input is a `role="combobox"` (`aria-expanded`, `aria-controls`) and
     each result row is `role="option"`. **↓/↑** move a highlighted row
-    (hovering a row with the mouse highlights it too); **Enter** on a
+    (the list scrolls along; moving the mouse over a row highlights it too); **Enter** on a
     highlighted row adds that product. With nothing highlighted, **Enter**
     falls back to the previous quick-add behaviour: it calls
     `rohlikcz.search_and_add_to_cart` directly with the parsed name/quantity;

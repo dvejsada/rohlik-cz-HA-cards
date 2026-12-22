@@ -709,6 +709,14 @@ export function buildHass({ lang = "cs", state = "arriving", cart = "default" } 
           },
         };
       }
+      if (domain === "rohlikcz" && service === "get_cart_content") {
+        const products = cartItems.map((item, i) => ({
+          id: String(item.id), cart_item_id: `cart-item-${i + 1}`, name: item.name, quantity: item.qty,
+          price: item.price, category_name: item.category, brand: item.brand, currency: "CZK",
+          image: item.image ? thumb(item.image) : null,
+        }));
+        return { context: {}, response: { total_items: products.length, products } };
+      }
       if (domain === "rohlikcz" && service === "get_delivery_slots") {
         return { context: {}, response: { slots: buildDeliverySlots() } };
       }

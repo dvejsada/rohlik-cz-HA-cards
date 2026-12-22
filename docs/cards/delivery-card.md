@@ -42,13 +42,17 @@ compact: false
 
 The card evaluates these in order — the first match wins:
 
-1. **Arriving** — `is_ordered` is on and the delivery window has started
-   (`now` ≥ `next_order_since`). Headline is the live ETA (`delivery_time`)
+1. **Arriving** — `is_ordered` is on and either the delivery window has started
+   (`now` ≥ `next_order_since`), the courier is on the way, or there is a courier
+   estimate for today (`delivery_time_remaining`'s `source` is `tracking` or
+   `announcement`), even while the order is still queued: couriers often come
+   before the booked window. Headline is the live ETA (`delivery_time`)
    with an "estimated" caption, or the window end with a "by" caption if no
    ETA is published yet. A progress track fills from the window start to
    the window end, with a marker at the ETA (or at "now" if no ETA is
    known). The courier's announcement (`delivery_info`) is shown below it.
-2. **Ordered** — `is_ordered` is on, before the window starts. Headline is
+2. **Ordered** — `is_ordered` is on, before the window starts and without a
+   courier estimate. Headline is
    the window start ("Today 17:00" / "Tomorrow 08:00" / a weekday + date),
    with a countdown caption ("in 3 h 20 min"). The sub-line shows the full
    window and the order id: "Window Today 17:00 – 19:00 · order

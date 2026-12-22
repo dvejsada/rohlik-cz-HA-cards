@@ -66,7 +66,10 @@ function shop(quantity: number, copyQuantity = quantity) {
           : [];
         return { response: { products } };
       }
+      if (service === "update_data") refresh();
       if (service === "remove_item") {
+        // Home Assistant looks the item up in its copy first.
+        if (sim.copy?.uid !== data["item"]) throw new Error("Unable to find to-do list item");
         step(sim.remove, () => {
           if (sim.cart?.uid === data["item"]) sim.cart = null;
         });
@@ -115,6 +118,13 @@ describe("setLineQuantity", () => {
     const { sim, change } = shop(5, 2);
     expect(await change(-1)).toEqual({ outcome: "done", shown: 4 });
     expect(sim.cart?.quantity).toBe(4);
+  });
+
+  it("refreshes Home Assistant first when the line has another id by now", async () => {
+    const { sim, change } = shop(3);
+    sim.cart = { uid: "other", quantity: 3 };
+    expect(await change(-1)).toEqual({ outcome: "done", shown: 2 });
+    expect(sim.calls).toEqual(["get_cart_content", "update_data", "remove_item", "add_to_cart"]);
   });
 
   it("only deletes when nothing is left", async () => {

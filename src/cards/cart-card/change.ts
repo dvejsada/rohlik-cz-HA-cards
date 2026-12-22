@@ -151,6 +151,12 @@ export async function setLineQuantity(
   let deleted = false;
   let confirmed = false;
   try {
+    // Home Assistant only deletes items it knows. A line that got another id in
+    // the shop since the last refresh needs a refresh first.
+    const known = await readCart(access.hass, access.entityId);
+    if (!known.some((l) => l.uid === line.uid)) {
+      await callRohlik(access.hass, access.configEntryId, "update_data");
+    }
     await access.hass.callService(
       "todo",
       "remove_item",

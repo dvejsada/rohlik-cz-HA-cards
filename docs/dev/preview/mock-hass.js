@@ -69,6 +69,8 @@ const GLYPHS = {
   "mdi:human-male-female-child": "👪",
   "mdi:recycle": "♻",
   "mdi:check": "✓",
+  "mdi:chevron-down": "▾",
+  "mdi:chevron-up": "▴",
 };
 
 export function installShims() {
@@ -274,6 +276,44 @@ const FAVOURITES = [
   { id: 300112, name: "Bio jogurt bílý 3,6 %", amount: "500 g", price: 37.2, currency: "CZK", in_stock: true, on_sale: false, image: null },
 ];
 
+// ---- Items of the upcoming order (invented; the first 11 are the "ordered" state's order) ----
+const ORDER_ITEMS = [
+  { id: 400101, name: "Mléko polotučné", quantity: 2, price: 43.8, textual_amount: "1 l", image: thumb("milch") },
+  { id: 400102, name: "Rohlíky tukové", quantity: 3, price: 38.7, textual_amount: "4 ks", image: thumb("semmel") },
+  { id: 400103, name: "Vejce M", quantity: 1, price: 59.9, textual_amount: "10 ks", image: thumb("eier") },
+  { id: 400104, name: "Banány", quantity: 1, price: 34.9, textual_amount: "cca 1 kg", image: thumb("banane") },
+  { id: 400105, name: "Kuřecí prsa bez kosti a kůže, chlazená", quantity: 2, price: 179.8, textual_amount: "500 g", image: null },
+  { id: 400106, name: "Jogurt bílý", quantity: 4, price: 39.6, textual_amount: "150 g", image: null },
+  { id: 400107, name: "Toaletní papír třívrstvý", quantity: 1, price: 149, textual_amount: "8 ks", image: null },
+  { id: 400108, name: "Minerální voda perlivá", quantity: 6, price: 101.4, textual_amount: "1,5 l", image: thumb("wasser") },
+  { id: 400109, name: "Máslo", quantity: 2, price: 109.8, textual_amount: "250 g", image: thumb("butter") },
+  { id: 400110, name: "Mražená zelenina mix", quantity: 2, price: 79.8, textual_amount: "450 g", image: null },
+  { id: 400111, name: "Špagety z tvrdé pšenice", quantity: 3, price: 98.7, textual_amount: "500 g", image: thumb("nudeln") },
+  { id: 400112, name: "Jablka Gala", quantity: 1, price: 44.9, textual_amount: "1 kg", image: thumb("apfel") },
+  { id: 400113, name: "Eidam 30 % plátky", quantity: 2, price: 69.8, textual_amount: "100 g", image: null },
+  { id: 400114, name: "Šunka od kosti", quantity: 1, price: 49.9, textual_amount: "150 g", image: null },
+  { id: 400115, name: "Chléb konzumní kmínový", quantity: 1, price: 42.9, textual_amount: "1 200 g", image: null },
+  { id: 400116, name: "Brambory varné typ B", quantity: 1, price: 39.9, textual_amount: "2 kg", image: null },
+  { id: 400117, name: "Rajčata cherry na větvičce", quantity: 1, price: 49.9, textual_amount: "250 g", image: null },
+  { id: 400118, name: "Okurka salátová", quantity: 2, price: 33.8, textual_amount: "1 ks", image: null },
+  { id: 400119, name: "Ovesné vločky jemné", quantity: 1, price: 32.2, textual_amount: "500 g", image: null },
+  { id: 400120, name: "Hladká mouka", quantity: 2, price: 37.8, textual_amount: "1 kg", image: null },
+  { id: 400121, name: "Kečup jemný", quantity: 1, price: 54.9, textual_amount: "500 g", image: null },
+  { id: 400122, name: "Zrnková káva Espresso", quantity: 1, price: 94.6, textual_amount: "250 g", image: null },
+  { id: 400123, name: "Dárek: vánoční sušenky", quantity: 1, price: 0, textual_amount: "1 ks", image: null },
+];
+
+/** The `is_ordered` attributes for `?items=`: the order as above, 40 lines, or without items (before 1.4). */
+function orderAttributes(orderData, kind) {
+  if (kind === "none") return { order_data: orderData };
+  if (kind !== "many") return { order_data: orderData, items: ORDER_ITEMS.slice(0, orderData.itemsCount) };
+  const items = Array.from({ length: 40 }, (_, i) => {
+    const base = ORDER_ITEMS[i % ORDER_ITEMS.length];
+    return { ...base, id: base.id + i * 1000, name: `${base.name} #${i + 1}` };
+  });
+  return { order_data: { ...orderData, itemsCount: items.length }, items };
+}
+
 /** Delivery windows for three days after FIXED_NOW: hours 8-21, 15-min windows on top. */
 function buildDeliverySlots() {
   const slots = [];
@@ -422,7 +462,7 @@ const MONTHLY_HISTORY = [
  * Builds a full mock `hass` object for `state` ("arriving" | "ordered" |
  * "none" | "delivered") in `lang` ("cs" | "en").
  */
-export function buildHass({ lang = "cs", state = "arriving", cart = "default" } = {}) {
+export function buildHass({ lang = "cs", state = "arriving", cart = "default", items = "default" } = {}) {
   const cartItems = cartItemsFor(cart);
   const cartTotal = cartItems.reduce((sum, i) => sum + i.price, 0);
   const states = {};
@@ -462,7 +502,7 @@ export function buildHass({ lang = "cs", state = "arriving", cart = "default" } 
       status: "confirmed",
     };
   }
-  add("binary_sensor", "is_ordered", isOrdered ? "on" : "off", orderData ? { order_data: orderData } : {});
+  add("binary_sensor", "is_ordered", isOrdered ? "on" : "off", orderData ? orderAttributes(orderData, items) : {});
 
   add(
     "binary_sensor",
